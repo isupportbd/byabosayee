@@ -135,7 +135,7 @@
               v-model.trim="searchQuery"
               type="text"
               class="form-control form-control-sm ps-4"
-              placeholder="পণ্য বা কোড খুঁজুন..."
+              placeholder="পণ্য, কোড বা বারকোড খুঁজুন..."
               @input="currentPage = 1" />
             <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-2 text-muted small pe-none"></i>
             <button
@@ -180,9 +180,10 @@
             <thead class="table-light">
               <tr class="small text-muted text-uppercase">
                 <th style="width: 45px;" class="text-center">#</th>
-                <th style="width: 26%;">পণ্য ও কোড</th>
-                <th style="width: 11%;" class="text-center text-nowrap">ডিজাইন কোড</th>
-                <th style="width: 13%;" class="text-nowrap">সাইজ ও রং</th>
+                <th style="width: 24%;">পণ্য ও কোড</th>
+                <th style="width: 10%;" class="text-center text-nowrap">ডিজাইন কোড</th>
+                <th style="width: 10%;" class="text-center text-nowrap">বারকোড</th>
+                <th style="width: 12%;" class="text-nowrap">সাইজ ও রং</th>
                 <th style="width: 10%;" class="text-end text-nowrap">ক্রয়মূল্য</th>
                 <th style="width: 11%;" class="text-end text-nowrap">বিক্রয়মূল্য</th>
                 <th style="width: 10%;" class="text-center text-nowrap">বর্তমান মজুদ</th>
@@ -216,6 +217,12 @@
                   <span class="badge bg-light text-primary border font-monospace px-2 py-0.5 small">
                     {{ item.designCode || 'DGN001' }}
                   </span>
+                </td>
+
+                <!-- বারকোড -->
+                <td class="text-center">
+                  <span v-if="item.barcode" class="badge bg-light text-dark border font-monospace px-2 py-1 small">{{ item.barcode }}</span>
+                  <span v-else class="text-muted small">-</span>
                 </td>
 
                 

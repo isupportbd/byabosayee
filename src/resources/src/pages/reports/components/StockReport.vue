@@ -214,7 +214,8 @@
               <tr class="small text-nowrap">
                 <th style="width: 45px;" class="text-center">#</th>
                 <th>পণ্যের নাম</th>
-                <th>কোড / বারকোড</th>
+                <th>কোড</th>
+                <th>বারকোড</th>
                 <th>ক্যাটাগরি</th>
                 <th>ব্র্যান্ড</th>
                 <th>সাইজ / কালার</th>
@@ -236,7 +237,10 @@
                 </td>
                 <td>
                   <div class="font-monospace small fw-bold text-primary">{{ item.code || '-' }}</div>
-                  <div v-if="item.barcode" class="font-monospace small text-muted">{{ item.barcode }}</div>
+                </td>
+                <td>
+                  <span v-if="item.barcode" class="badge bg-light text-dark border font-monospace px-2 py-1 small">{{ item.barcode }}</span>
+                  <span v-else class="text-muted small">-</span>
                 </td>
                 <td>
                   <span class="small">{{ item.categoryName || '-' }}</span>

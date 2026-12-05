@@ -215,12 +215,13 @@ export async function ensureInventoryTables() {
       FROM "purchases" p
       WHERE pi.purchase_id = p.id AND pi.item_id IS NOT NULL AND (pi.code IS NULL OR pi.code = '' OR LENGTH(pi.code) > 8);
 
-      -- Step 3: Sync latest purchase unit_cost into items.purchase_price and items.barcode for all purchased items
+      -- Step 3: Sync latest purchase unit_cost into items.purchase_price for all purchased items.
+      -- IMPORTANT: Do NOT overwrite items.barcode from purchase_items.code.
+      -- Barcode is the item's own canonical identity (unique per variant); purchase line codes are snapshots.
       UPDATE "items" i
-      SET "purchase_price" = pi.unit_cost,
-          "barcode" = COALESCE(NULLIF(pi.code, ''), i.barcode)
+      SET "purchase_price" = pi.unit_cost
       FROM (
-        SELECT DISTINCT ON (item_id) item_id, unit_cost, code 
+        SELECT DISTINCT ON (item_id) item_id, unit_cost
         FROM "purchase_items" 
         WHERE item_id IS NOT NULL AND unit_cost IS NOT NULL AND unit_cost > 0
         ORDER BY item_id, id DESC
@@ -506,12 +507,13 @@ export async function syncInventoryStockAndItems(userId: number, force = false) 
       )
       WHERE i.user_id = ${userId};
 
-      -- Step 3: Sync latest purchase unit_cost into items.purchase_price and items.barcode for all purchased items
+      -- Step 3: Sync latest purchase unit_cost into items.purchase_price for all purchased items.
+      -- IMPORTANT: Do NOT overwrite items.barcode from purchase_items.code.
+      -- Barcode is the item's own canonical identity (unique per variant); purchase line codes are snapshots.
       UPDATE "items" i
-      SET "purchase_price" = pi.unit_cost,
-          "barcode" = COALESCE(NULLIF(pi.code, ''), i.barcode)
+      SET "purchase_price" = pi.unit_cost
       FROM (
-        SELECT DISTINCT ON (item_id) item_id, unit_cost, code 
+        SELECT DISTINCT ON (item_id) item_id, unit_cost
         FROM "purchase_items" 
         WHERE item_id IS NOT NULL AND unit_cost IS NOT NULL AND unit_cost > 0
         ORDER BY item_id, id DESC
@@ -1154,7 +1156,8 @@ export const listItems: Handler = async (c: any) => {
           fallbackBarcode = `${hexItem}-${yearDigit}${monthHex}1`;
         }
 
-        let purchaseBarcode = lp?.barcode || lp?.code || it.barcode || fallbackBarcode || null;
+        // Prefer the item's own canonical barcode. Purchase-line codes are snapshots and may be stale/duplicated.
+        let purchaseBarcode = it.barcode || lp?.barcode || lp?.code || fallbackBarcode || null;
         if (purchaseBarcode && purchaseBarcode.length > 8 && itemIdNum > 0) {
           purchaseBarcode = fallbackBarcode;
         }
@@ -1993,18 +1996,24 @@ export const createPurchase: Handler = async (c: any) => {
 
       if (matchedItem) {
         itemId = matchedItem.id;
-        await db
-          .update(items)
-          .set({
-            stockQuantity: matchedItem.stockQuantity + qty,
-            purchasePrice: actualPurchasePrice,
-            sellingPrice: sellingPriceVal !== "0.00" ? sellingPriceVal : matchedItem.sellingPrice,
-            barcode: code || matchedItem.barcode,
-            colorId: colorId || matchedItem.colorId,
-            sizeId: sizeId || matchedItem.sizeId,
-            updatedAt: new Date()
-          })
-          .where(eq(items.id, itemId));
+        // Keep the item's canonical barcode. Never overwrite it with a purchase-line code (can be duplicate/stale).
+        const canonicalBarcode =
+          matchedItem.barcode && matchedItem.barcode.length <= 8
+            ? matchedItem.barcode
+            : `${Number(matchedItem.id).toString(16).toUpperCase().padStart(4, "0")}-${yearDigit}${monthHex}1`;
+        code = canonicalBarcode;
+
+        await db.execute(sql`
+          UPDATE "items"
+          SET "stock_quantity" = "stock_quantity" + ${qty},
+              "purchase_price" = ${actualPurchasePrice},
+              "selling_price" = ${sellingPriceVal !== "0.00" ? sellingPriceVal : (matchedItem.sellingPrice ?? "0.00")},
+              "barcode" = ${canonicalBarcode},
+              "color_id" = ${colorId || matchedItem.colorId},
+              "size_id" = ${sizeId || matchedItem.sizeId},
+              "updated_at" = now()
+          WHERE "id" = ${itemId} AND "user_id" = ${userId}
+        `);
       } else {
         // Create new variant item in items table
         const [newItem] = await db
@@ -2013,7 +2022,7 @@ export const createPurchase: Handler = async (c: any) => {
             userId,
             name: itemName,
             code: null,
-            barcode: code,
+            barcode: null,
             categoryId,
             subCategoryId,
             brandId,
@@ -2130,17 +2139,13 @@ export const updatePurchase: Handler = async (c: any) => {
 
     for (const oldIt of oldPItems) {
       if (oldIt.itemId) {
-        const [existingItem] = await db
-          .select()
-          .from(items)
-          .where(and(eq(items.id, oldIt.itemId), eq(items.userId, userId)));
-        if (existingItem) {
-          const newQty = Math.max(0, existingItem.stockQuantity - oldIt.quantity);
-          await db
-            .update(items)
-            .set({ stockQuantity: newQty, updatedAt: new Date() })
-            .where(eq(items.id, oldIt.itemId));
-        }
+        const qtyToRevert = Math.max(0, Number(oldIt.quantity) || 0);
+        await db.execute(sql`
+          UPDATE "items"
+          SET "stock_quantity" = GREATEST(0, "stock_quantity" - ${qtyToRevert}),
+              "updated_at" = now()
+          WHERE "id" = ${Number(oldIt.itemId)} AND "user_id" = ${userId}
+        `);
       }
     }
 
@@ -2291,16 +2296,20 @@ export const updatePurchase: Handler = async (c: any) => {
 
         const [itemToUpdate] = await db.select().from(items).where(and(eq(items.id, itemId), eq(items.userId, userId)));
         if (itemToUpdate) {
-          await db
-            .update(items)
-            .set({
-              stockQuantity: itemToUpdate.stockQuantity + qty,
-              purchasePrice: String(unitCost),
-              sellingPrice: sellingPriceVal,
-              barcode: code,
-              updatedAt: new Date()
-            })
-            .where(eq(items.id, itemId));
+          const canonicalBarcode =
+            itemToUpdate.barcode && String(itemToUpdate.barcode).length <= 8
+              ? itemToUpdate.barcode
+              : `${Number(itemToUpdate.id).toString(16).toUpperCase().padStart(4, "0")}-${yearDigit}${monthHex}1`;
+          code = canonicalBarcode;
+          await db.execute(sql`
+            UPDATE "items"
+            SET "stock_quantity" = "stock_quantity" + ${qty},
+                "purchase_price" = ${String(unitCost)},
+                "selling_price" = ${sellingPriceVal},
+                "barcode" = ${canonicalBarcode},
+                "updated_at" = now()
+            WHERE "id" = ${itemId} AND "user_id" = ${userId}
+          `);
         }
       } else {
         const [newItem] = await db
@@ -2308,7 +2317,8 @@ export const updatePurchase: Handler = async (c: any) => {
           .values({
             userId,
             name: itemName,
-            code,
+            code: null,
+            barcode: null,
             categoryId,
             subCategoryId,
             brandId,
@@ -2401,18 +2411,13 @@ export const deletePurchase: Handler = async (c: any) => {
 
     for (const pItem of pItems) {
       if (pItem.itemId) {
-        const [existingItem] = await db
-          .select()
-          .from(items)
-          .where(and(eq(items.id, pItem.itemId), eq(items.userId, userId)));
-
-        if (existingItem) {
-          const newQty = Math.max(0, existingItem.stockQuantity - pItem.quantity);
-          await db
-            .update(items)
-            .set({ stockQuantity: newQty, updatedAt: new Date() })
-            .where(eq(items.id, pItem.itemId));
-        }
+        const qtyToRevert = Math.max(0, Number(pItem.quantity) || 0);
+        await db.execute(sql`
+          UPDATE "items"
+          SET "stock_quantity" = GREATEST(0, "stock_quantity" - ${qtyToRevert}),
+              "updated_at" = now()
+          WHERE "id" = ${Number(pItem.itemId)} AND "user_id" = ${userId}
+        `);
       }
     }
 

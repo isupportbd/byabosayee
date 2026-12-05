@@ -519,6 +519,7 @@ export const getStockReport: Handler = async (c: any) => {
         (it) =>
           (it.name && it.name.toLowerCase().includes(search)) ||
           (it.code && it.code.toLowerCase().includes(search)) ||
+          (it.barcode && String(it.barcode).toLowerCase().includes(search)) ||
           (it.barcode && it.barcode.toLowerCase().includes(search)) ||
           (it.designCode && it.designCode.toLowerCase().includes(search)) ||
           (it.brandName && it.brandName.toLowerCase().includes(search)) ||
