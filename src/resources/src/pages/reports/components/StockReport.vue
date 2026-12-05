@@ -216,8 +216,6 @@
                 <th>পণ্যের নাম</th>
                 <th>কোড</th>
                 <th>বারকোড</th>
-                <th>ক্যাটাগরি</th>
-                <th>ব্র্যান্ড</th>
                 <th>সাইজ / কালার</th>
                 <th class="text-end">ক্রয়মূল্য</th>
                 <th class="text-end">বিক্রয়মূল্য</th>
@@ -226,40 +224,35 @@
                 <th class="text-center">অবস্থা</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody class="small">
               <tr v-for="(item, idx) in paginatedItems" :key="item.id">
-                <td class="text-center small text-muted">
+                <td class="text-center text-muted">
                   {{ toBengaliNumber((currentPage - 1) * perPage + idx + 1) }}
                 </td>
                 <td>
                   <div class="fw-semibold text-dark">{{ item.name }}</div>
-                  <small v-if="item.designCode" class="text-muted">ডিজাইন: {{ item.designCode }}</small>
+                  <div v-if="item.designCode" class="text-muted">ডিজাইন: {{ item.designCode }}</div>
                 </td>
                 <td>
-                  <div class="font-monospace small fw-bold text-primary">{{ item.code || '-' }}</div>
+                  <div class="font-monospace fw-bold text-primary">{{ item.code || '-' }}</div>
                 </td>
                 <td>
-                  <span v-if="item.barcode" class="badge bg-light text-dark border font-monospace px-2 py-1 small">{{ item.barcode }}</span>
-                  <span v-else class="text-muted small">-</span>
+                  <span v-if="item.barcode" class="badge bg-light text-dark border font-monospace px-2 py-1">{{ item.barcode }}</span>
+                  <span v-else class="text-muted">-</span>
                 </td>
                 <td>
-                  <span class="small">{{ item.categoryName || '-' }}</span>
-                  <div v-if="item.subCategoryName" class="text-muted small">{{ item.subCategoryName }}</div>
-                </td>
-                <td class="small">{{ item.brandName || '-' }}</td>
-                <td class="small">
                   <span>{{ item.sizeName || '-' }}</span>
                   <span v-if="item.colorName" class="text-muted"> / {{ item.colorName }}</span>
                 </td>
-                <td class="text-end small">৳ {{ toBengaliNumber(formatAmount(item.purchasePrice)) }}</td>
-                <td class="text-end small fw-medium text-success">৳ {{ toBengaliNumber(formatAmount(item.sellingPrice)) }}</td>
+                <td class="text-end text-nowrap">{{ toBengaliNumber(formatAmount(item.purchasePrice)) }}</td>
+                <td class="text-end text-nowrap fw-medium text-success">{{ toBengaliNumber(formatAmount(item.sellingPrice)) }}</td>
                 <td class="text-center">
-                  <span class="badge fs-6 px-2.5 py-1" :class="getStockBadgeClass(item)">
+                  <span class="badge px-2.5 py-1" :class="getStockBadgeClass(item)">
                     {{ toBengaliNumber(item.stockQuantity) }} {{ item.unitName || 'পিস' }}
                   </span>
                 </td>
-                <td class="text-end small fw-bold text-dark">
-                  ৳ {{ toBengaliNumber(formatAmount(item.stockCostValue)) }}
+                <td class="text-end text-nowrap fw-bold text-dark">
+                  {{ toBengaliNumber(formatAmount(item.stockCostValue)) }}
                 </td>
                 <td class="text-center">
                   <span v-if="item.stockStatus === 'out_of_stock'" class="badge bg-danger-subtle text-danger border border-danger-subtle">
