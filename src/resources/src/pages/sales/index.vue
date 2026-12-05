@@ -2387,16 +2387,14 @@ function printReceipt() {
   const receiptEl = document.getElementById("thermal-receipt");
   if (!receiptEl) return;
   const printContents = receiptEl.innerHTML;
+  const title = `ক্যাশ মেমো - ${activeReceiptSale.value?.invoiceNumber || ""}`;
 
-  const win = window.open("", "_blank", "width=600,height=750");
-  if (!win) return;
-
-  win.document.write(`
+  const html = `
     <!DOCTYPE html>
     <html>
       <head>
         <meta charset="utf-8" />
-        <title>ক্যাশ মেমো - ${activeReceiptSale.value?.invoiceNumber || ""}</title>
+        <title>${title}</title>
         <style>
           * {
             box-sizing: border-box;
@@ -2507,17 +2505,47 @@ function printReceipt() {
         <div class="actual-pos-paper">
           ${printContents}
         </div>
-        <script>
-          window.onload = function() {
-            window.focus();
-            window.print();
-            setTimeout(function() { window.close(); }, 500);
-          };
-        <\\/script>
       </body>
     </html>
-  `);
-  win.document.close();
+  `;
+
+  // Print via hidden iframe (no stray about:blank popup window).
+  const iframe = document.createElement("iframe");
+  iframe.style.position = "fixed";
+  iframe.style.right = "0";
+  iframe.style.bottom = "0";
+  iframe.style.width = "0";
+  iframe.style.height = "0";
+  iframe.style.border = "0";
+  iframe.style.visibility = "hidden";
+  iframe.setAttribute("aria-hidden", "true");
+  document.body.appendChild(iframe);
+
+  const cleanup = () => {
+    window.setTimeout(() => {
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    }, 500);
+  };
+
+  iframe.onload = () => {
+    try {
+      const win = iframe.contentWindow;
+      if (!win) {
+        cleanup();
+        return;
+      }
+      win.addEventListener("afterprint", cleanup, { once: true });
+      win.focus();
+      win.print();
+      // Fallback cleanup in case afterprint doesn't fire.
+      window.setTimeout(cleanup, 2000);
+    } catch (err) {
+      console.error("Receipt print failed:", err);
+      cleanup();
+    }
+  };
+
+  iframe.srcdoc = html;
 }
 
 async function previewAndPrintSale(sale: any) {
