@@ -135,7 +135,7 @@
         <!-- ১. ক্রয়, মূল্য নির্ধারণ, বিক্রয়, পণ্য ফেরত ও মজুদ কার্ডস - ৫ কলাম রেস্পন্সিভ লেআউট -->
         <div class="row g-3 mb-3">
           <!-- ১. ক্রয় -->
-          <div class="col-12 col-sm-6 col-md-4 col-xl d-flex">
+          <div class="col-12 col-sm-6 col-md-4 col-xl-3 d-flex">
             <div class="card border shadow-sm w-100 merchant-card card-bar-primary">
               <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-2 gap-1.5 flex-nowrap">
@@ -175,7 +175,7 @@
           </div>
 
           <!-- ২. মূল্য নির্ধারণ (ক্রয়ের পরে কার্ড) -->
-          <div class="col-12 col-sm-6 col-md-4 col-xl d-flex">
+          <div class="col-12 col-sm-6 col-md-4 col-xl-3 d-flex">
             <div class="card border shadow-sm w-100 merchant-card card-bar-purple">
               <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-2 gap-1.5 flex-nowrap">
@@ -215,7 +215,7 @@
           </div>
 
           <!-- ৩. বিক্রয় -->
-          <div class="col-12 col-sm-6 col-md-4 col-xl d-flex">
+          <div class="col-12 col-sm-6 col-md-4 col-xl-3 d-flex">
             <div class="card border shadow-sm w-100 merchant-card card-bar-success">
               <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-2 gap-1.5 flex-nowrap">
@@ -255,7 +255,7 @@
           </div>
 
           <!-- ৪. পণ্য ফেরত / রিটার্ন পলিসি -->
-          <div class="col-12 col-sm-6 col-md-4 col-xl d-flex">
+          <div class="col-12 col-sm-6 col-md-4 col-xl-3 d-flex">
             <div class="card border shadow-sm w-100 merchant-card card-bar-rose">
               <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-2 gap-1.5 flex-nowrap">
@@ -295,7 +295,7 @@
           </div>
 
           <!-- ৫. মজুদ / স্টক -->
-          <div class="col-12 col-sm-6 col-md-4 col-xl d-flex">
+          <div class="col-12 col-sm-6 col-md-4 col-xl-3 d-flex">
             <div class="card border shadow-sm w-100 merchant-card card-bar-info">
               <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-2 gap-1.5 flex-nowrap">
