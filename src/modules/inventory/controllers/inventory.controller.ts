@@ -568,7 +568,9 @@ export const getStats: Handler = async (c: any) => {
       manufacturerCountRes,
       customerCountRes,
       purchaseAggRes,
-      salesAggRes
+      salesAggRes,
+      salesReturnsAggRes,
+      purchaseReturnsAggRes
     ] = await Promise.all([
       db.execute(sql`SELECT count(*)::int as count, coalesce(sum(stock_quantity), 0)::int as total_stock, coalesce(sum(stock_quantity * purchase_price), 0)::numeric as stock_value FROM "items" WHERE "user_id" = ${userId}`),
       db.execute(sql`SELECT count(*)::int as count FROM "brands" WHERE "user_id" = ${userId}`),
@@ -576,7 +578,9 @@ export const getStats: Handler = async (c: any) => {
       db.execute(sql`SELECT count(*)::int as count FROM "manufacturers" WHERE "user_id" = ${userId}`),
       db.execute(sql`SELECT count(*)::int as count FROM "customers" WHERE "user_id" = ${userId}`),
       db.execute(sql`SELECT count(*)::int as count, coalesce(sum(total_amount), 0)::numeric as total_amount FROM "purchases" WHERE "user_id" = ${userId}`),
-      db.execute(sql`SELECT count(*)::int as count, coalesce(sum(total_amount), 0)::numeric as total_amount FROM "sales" WHERE "user_id" = ${userId}`)
+      db.execute(sql`SELECT count(*)::int as count, coalesce(sum(total_amount), 0)::numeric as total_amount FROM "sales" WHERE "user_id" = ${userId}`),
+      db.execute(sql`SELECT count(*)::int as count, coalesce(sum(return_total), 0)::numeric as total_amount FROM "sales_returns" WHERE "user_id" = ${userId}`).catch(() => ({ rows: [{ count: 0, total_amount: 0 }] })),
+      db.execute(sql`SELECT count(*)::int as count, coalesce(sum(return_total), 0)::numeric as total_amount FROM "purchase_returns" WHERE "user_id" = ${userId}`).catch(() => ({ rows: [{ count: 0, total_amount: 0 }] }))
     ]);
 
     const itemRow = (itemCountRes.rows || itemCountRes)[0] as any || {};
@@ -586,6 +590,8 @@ export const getStats: Handler = async (c: any) => {
     const customerRow = (customerCountRes.rows || customerCountRes)[0] as any || {};
     const purchaseRow = (purchaseAggRes.rows || purchaseAggRes)[0] as any || {};
     const salesRow = (salesAggRes.rows || salesAggRes)[0] as any || {};
+    const salesRetRow = ((salesReturnsAggRes as any).rows || salesReturnsAggRes)[0] as any || {};
+    const purchaseRetRow = ((purchaseReturnsAggRes as any).rows || purchaseReturnsAggRes)[0] as any || {};
 
     return c.json(
       {
@@ -607,6 +613,12 @@ export const getStats: Handler = async (c: any) => {
           sales: {
             count: Number(salesRow.count || 0),
             totalAmount: Number(salesRow.total_amount || 0)
+          },
+          returns: {
+            count: Number(salesRetRow.count || 0) + Number(purchaseRetRow.count || 0),
+            salesCount: Number(salesRetRow.count || 0),
+            purchaseCount: Number(purchaseRetRow.count || 0),
+            totalAmount: Number(salesRetRow.total_amount || 0) + Number(purchaseRetRow.total_amount || 0)
           }
         }
       },

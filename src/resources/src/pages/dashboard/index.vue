@@ -268,7 +268,7 @@
                     </div>
                   </div>
                   <router-link
-                    to="/returns"
+                    to="/returns?action=new"
                     class="btn btn-sm btn-outline-rose rounded-pill px-2 py-0.5 small text-nowrap flex-shrink-0 text-decoration-none">
                     +নতুন ফেরত
                   </router-link>

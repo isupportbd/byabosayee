@@ -21,6 +21,12 @@ import {
   sales,
   suppliers
 } from "@/modules/inventory/database/models/inventory.js";
+import {
+  purchaseReturns,
+  salesReturnExchangeItems,
+  salesReturnItems,
+  salesReturns
+} from "@/modules/returns/database/models/returns.js";
 
 async function getEffectiveUserId(c: any): Promise<number | null> {
   const auth = c.get("auth") || c.get("user");
@@ -148,6 +154,39 @@ export const getSummaryReport: Handler = async (c: any) => {
       purchasesPaidAmount += Number(p.paidAmount) || 0;
       purchasesDueAmount += Number(p.dueAmount) || 0;
     });
+
+    // 2.5 Adjust for Sales Returns & Purchase Returns in range
+    try {
+      const allSalesReturns = await db
+        .select()
+        .from(salesReturns)
+        .where(eq(salesReturns.userId, userId));
+      const periodSalesReturns = allSalesReturns.filter((r: any) => {
+        const d = r.returnDate || (r.createdAt ? new Date(r.createdAt).toISOString().slice(0, 10) : "");
+        return d >= startDate && d <= endDate;
+      });
+      periodSalesReturns.forEach((r: any) => {
+        // Net sales change = exchangeTotal - returnTotal (negative for pure return)
+        salesTotalAmount += (Number(r.exchangeTotal) || 0) - (Number(r.returnTotal) || 0);
+        // Cash flow change = paidAmount (cash in) - refundAmount (cash out)
+        salesPaidAmount += (Number(r.paidAmount) || 0) - (Number(r.refundAmount) || 0);
+      });
+
+      const allPurchaseReturns = await db
+        .select()
+        .from(purchaseReturns)
+        .where(eq(purchaseReturns.userId, userId));
+      const periodPurchaseReturns = allPurchaseReturns.filter((r: any) => {
+        const d = r.returnDate || (r.createdAt ? new Date(r.createdAt).toISOString().slice(0, 10) : "");
+        return d >= startDate && d <= endDate;
+      });
+      periodPurchaseReturns.forEach((r: any) => {
+        purchasesTotalAmount -= Number(r.returnTotal) || 0;
+        purchasesPaidAmount -= Number(r.refundAmount) || 0;
+      });
+    } catch {
+      /* returns tables may not exist yet */
+    }
 
     // 3. Current Stock Status (Overall) with Catalog Details
     const allItems = await db
@@ -667,6 +706,62 @@ export const getStatementReport: Handler = async (c: any) => {
       }
     });
 
+    // Sales Returns & Purchase Returns Cashflow
+    try {
+      const allSalesReturns = await db
+        .select()
+        .from(salesReturns)
+        .where(eq(salesReturns.userId, userId));
+      allSalesReturns.forEach((ret: any) => {
+        const date = ret.returnDate || (ret.createdAt ? new Date(ret.createdAt).toISOString().slice(0, 10) : "");
+        if (date >= startDate && date <= endDate) {
+          const inflow = Number(ret.paidAmount) || 0;
+          const outflow = Number(ret.refundAmount) || 0;
+          if (inflow > 0 || outflow > 0) {
+            transactions.push({
+              date,
+              type: "sales_return",
+              typeLabel: ret.returnType === "exchange" ? "পণ্য এক্সচেঞ্জ সমন্বয়" : "বিক্রয় ফেরত (রিফান্ড)",
+              reference: ret.returnNumber,
+              party: "কাস্টমার",
+              inflow,
+              outflow,
+              due: 0,
+              totalAmount: Number(ret.returnTotal) || 0,
+              notes: ret.reason || "-"
+            });
+          }
+        }
+      });
+
+      const allPurchaseReturns = await db
+        .select()
+        .from(purchaseReturns)
+        .where(eq(purchaseReturns.userId, userId));
+      allPurchaseReturns.forEach((pr: any) => {
+        const date = pr.returnDate || (pr.createdAt ? new Date(pr.createdAt).toISOString().slice(0, 10) : "");
+        if (date >= startDate && date <= endDate) {
+          const inflow = Number(pr.refundAmount) || 0;
+          if (inflow > 0) {
+            transactions.push({
+              date,
+              type: "purchase_return",
+              typeLabel: "ক্রয় ফেরত (নগদ প্রাপ্তি)",
+              reference: pr.returnNumber,
+              party: "সরবরাহকারী",
+              inflow,
+              outflow: 0,
+              due: 0,
+              totalAmount: Number(pr.returnTotal) || 0,
+              notes: pr.reason || "-"
+            });
+          }
+        }
+      });
+    } catch {
+      /* returns tables may not exist yet */
+    }
+
     // Sort transactions chronologically
     transactions.sort((a, b) => b.date.localeCompare(a.date));
 
@@ -801,6 +896,42 @@ export const getProfitLossReport: Handler = async (c: any) => {
     });
 
     const itemsList = Object.values(itemProfitMap).sort((a, b) => b.grossProfit - a.grossProfit);
+
+    // Adjust Profit & Loss for Sales Returns & Exchange Items in range
+    try {
+      const userReturns = await db
+        .select()
+        .from(salesReturns)
+        .where(eq(salesReturns.userId, userId));
+      const rangeReturns = userReturns.filter((r: any) => {
+        const d = r.returnDate || (r.createdAt ? new Date(r.createdAt).toISOString().slice(0, 10) : "");
+        return d >= startDate && d <= endDate;
+      });
+      const retIds = rangeReturns.map((r: any) => r.id);
+      if (retIds.length > 0) {
+        const retItems = await db
+          .select()
+          .from(salesReturnItems)
+          .where(inArray(salesReturnItems.salesReturnId, retIds));
+        retItems.forEach((ri: any) => {
+          totalRevenue -= Number(ri.totalPrice) || 0;
+          if (ri.condition === "good") {
+            totalCostOfGoodsSold -= (Number(ri.quantity) || 0) * (Number(ri.unitCost) || 0);
+          }
+        });
+        const exItems = await db
+          .select()
+          .from(salesReturnExchangeItems)
+          .where(inArray(salesReturnExchangeItems.salesReturnId, retIds));
+        exItems.forEach((ei: any) => {
+          totalRevenue += Number(ei.totalPrice) || 0;
+          totalCostOfGoodsSold += (Number(ei.quantity) || 0) * (Number(ei.unitCost) || 0);
+        });
+      }
+    } catch {
+      /* returns tables may not exist yet */
+    }
+
     const grossProfit = totalRevenue - totalCostOfGoodsSold;
     const profitMarginPercent = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
 

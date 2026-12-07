@@ -1152,6 +1152,7 @@ const completedSalesList = computed(() => {
   return salesList.value.filter((s) => s.status !== "draft");
 });
 const companyInfo = ref<any>(null);
+const returnPolicyTerms = ref<string>("");
 
 // Scanner & Product Selection
 const barcodeInputRef = ref<HTMLInputElement | null>(null);
@@ -1197,7 +1198,7 @@ const receiptBarcodeBars = computed(() => {
 
 // Terms lines from Company Settings
 const formattedTermsLines = computed(() => {
-  const terms = (companyInfo.value?.invoiceTerms || "").trim();
+  const terms = (returnPolicyTerms.value || companyInfo.value?.invoiceTerms || "").trim();
   if (!terms) {
     return [
       "* পণ্য বুঝে নেয়ার পর কোনো অভিযোগ গ্রহণযোগ্য নয়।",
@@ -2652,6 +2653,11 @@ async function loadAllData() {
     customersList.value = custRes.data?.data || [];
     salesList.value = salesRes.data?.data || [];
     companyInfo.value = compRes.data?.data || {};
+    axios.get("/api/returns/policy").then((pRes) => {
+      if (pRes.data?.data?.memoTerms) {
+        returnPolicyTerms.value = pRes.data.data.memoTerms;
+      }
+    }).catch(() => {});
 
     if (!form.customerId) {
       resetToDefaultCustomer();
