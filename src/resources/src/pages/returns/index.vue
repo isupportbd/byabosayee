@@ -227,12 +227,18 @@
           <div class="row g-3 mb-3">
             <div class="col-md-6">
               <label class="form-label fw-semibold">বিক্রয় ইনভয়েস নির্বাচন করুন *</label>
-              <select v-model="srForm.saleId" class="form-select form-select-sm" @change="loadSaleInvoice">
-                <option :value="null">-- ইনভয়েস বাছুন --</option>
-                <option v-for="s in salesOptions" :key="s.id" :value="s.id">
-                  {{ s.invoiceNumber }} — {{ s.customerName || 'নগদ' }} (৳{{ formatAmount(s.totalAmount) }})
-                </option>
-              </select>
+              <Select
+                v-model="srForm.saleId"
+                :options="salesSelectOptions"
+                value-key="id"
+                label="displayLabel"
+                size="sm"
+                :searchable="true"
+                :clearable="true"
+                parentclass="mb-0"
+                placeholder="ইনভয়েস নং, কাস্টমারের নাম বা মোবাইল দিয়ে খুঁজুন..."
+                no-options-text="কোনো বিক্রয় ইনভয়েস পাওয়া যায়নি"
+                @change="loadSaleInvoice" />
             </div>
             <div class="col-md-3">
               <label class="form-label fw-semibold">ফেরতের ধরন *</label>
@@ -430,12 +436,18 @@
           <div class="row g-3 mb-3">
             <div class="col-md-6">
               <label class="form-label fw-semibold">ক্রয় চালান নির্বাচন করুন *</label>
-              <select v-model="prForm.purchaseId" class="form-select form-select-sm" @change="loadPurchaseChallan">
-                <option :value="null">-- ক্রয় চালান বাছুন --</option>
-                <option v-for="p in purchaseOptions" :key="p.id" :value="p.id">
-                  {{ p.challanNumber || `PUR-${p.id}` }} — {{ p.supplierName || p.supplier?.name || 'সাপ্লায়ার' }} (৳{{ formatAmount(p.totalAmount) }})
-                </option>
-              </select>
+              <Select
+                v-model="prForm.purchaseId"
+                :options="purchaseSelectOptions"
+                value-key="id"
+                label="displayLabel"
+                size="sm"
+                :searchable="true"
+                :clearable="true"
+                parentclass="mb-0"
+                placeholder="চালান নং বা সাপ্লায়ারের নাম দিয়ে খুঁজুন..."
+                no-options-text="কোনো ক্রয় চালান পাওয়া যায়নি"
+                @change="loadPurchaseChallan" />
             </div>
             <div class="col-md-3">
               <label class="form-label fw-semibold">সমন্বয়ের ধরন</label>
@@ -628,6 +640,20 @@ const purchaseSearch = ref("");
 const salesOptions = ref<any[]>([]);
 const purchaseOptions = ref<any[]>([]);
 const inventoryItems = ref<any[]>([]);
+
+const salesSelectOptions = computed(() =>
+  salesOptions.value.map((s) => ({
+    ...s,
+    displayLabel: `${s.invoiceNumber} — ${s.customerName || "নগদ"}${s.customerMobile ? ` (${s.customerMobile})` : ""} — ৳${formatAmount(s.totalAmount)}`
+  }))
+);
+
+const purchaseSelectOptions = computed(() =>
+  purchaseOptions.value.map((p) => ({
+    ...p,
+    displayLabel: `${p.challanNumber || `PUR-${p.id}`} — ${p.supplierName || p.supplier?.name || "সাপ্লায়ার"} — ৳${formatAmount(p.totalAmount)}`
+  }))
+);
 const exchangeBarcodeQuery = ref("");
 const selectedExchangeSubCategoryId = ref<number | null>(null);
 const selectedExchangeProduct = ref<any>(null);
