@@ -10,6 +10,8 @@ import {
   getSaleInvoiceForReturn,
   listPurchaseReturns,
   listSalesReturns,
+  listUnusedCredits,
+  redeemStoreCredit,
   saveReturnPolicy
 } from "../controllers/returns.controller.js";
 import {
@@ -17,6 +19,7 @@ import {
   CreateSalesReturnSchema,
   IdParamSchema,
   PurchaseIdParamSchema,
+  RedeemCreditSchema,
   ReturnPolicySchema,
   SaleIdParamSchema
 } from "../controllers/returns.schema.js";
@@ -128,6 +131,30 @@ const savePolicyRoute = createRoute({
   responses: { [HttpStatusCodes.OK]: anyJson }
 });
 
+const listCreditsRoute = createRoute({
+  path: "/credits",
+  method: "get",
+  tags: ["Returns"],
+  description: "List unused store credits for POS redemption",
+  responses: { [HttpStatusCodes.OK]: anyJson }
+});
+
+const redeemCreditRoute = createRoute({
+  path: "/credits/{id}/redeem",
+  method: "post",
+  tags: ["Returns"],
+  description: "Mark a store credit as redeemed for a POS sale",
+  request: {
+    params: IdParamSchema,
+    body: jsonContent(RedeemCreditSchema, "Redeem payload")
+  },
+  responses: {
+    [HttpStatusCodes.OK]: anyJson,
+    [HttpStatusCodes.BAD_REQUEST]: anyJson,
+    [HttpStatusCodes.NOT_FOUND]: anyJson
+  }
+});
+
 export default createRouter()
   .api(listSalesReturnsRoute, [authMiddleware], listSalesReturns)
   .api(getSaleInvoiceRoute, [authMiddleware], getSaleInvoiceForReturn)
@@ -138,4 +165,6 @@ export default createRouter()
   .api(createPurchaseReturnRoute, [authMiddleware], createPurchaseReturn)
   .api(deletePurchaseReturnRoute, [authMiddleware], deletePurchaseReturn)
   .api(getPolicyRoute, [authMiddleware], getReturnPolicy)
-  .api(savePolicyRoute, [authMiddleware], saveReturnPolicy);
+  .api(savePolicyRoute, [authMiddleware], saveReturnPolicy)
+  .api(listCreditsRoute, [authMiddleware], listUnusedCredits)
+  .api(redeemCreditRoute, [authMiddleware], redeemStoreCredit);

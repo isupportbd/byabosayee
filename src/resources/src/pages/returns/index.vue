@@ -33,61 +33,71 @@
       <div class="d-flex align-items-center gap-2 flex-wrap">
         <button
           type="button"
-          class="btn btn-sm btn-danger d-inline-flex align-items-center gap-1.5 px-3 py-1.5 shadow-sm fw-medium"
-          @click="openSalesReturnModal">
-          <i class="bi bi-plus-circle"></i>
-          <span>নতুন বিক্রয় ফেরত / এক্সচেঞ্জ</span>
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1.5 px-3 py-1.5 shadow-sm fw-medium"
-          @click="openPurchaseReturnModal">
-          <i class="bi bi-box-arrow-left"></i>
-          <span>নতুন ক্রয় ফেরত</span>
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm btn-white border shadow-sm d-inline-flex align-items-center gap-1.5 px-3 py-1.5 text-secondary"
+          class="btn btn-sm btn-white border shadow-sm d-inline-flex align-items-center gap-1 px-3 py-1.5 text-secondary"
           @click="refreshAll">
           <i class="bi bi-arrow-clockwise text-primary" :class="{ 'spin-anim': loadingSales || loadingPurchases }"></i>
-          <span class="d-none d-sm-inline">রিফ্রেশ</span>
+          <span>রিফ্রেশ</span>
         </button>
       </div>
     </div>
 
     <!-- Navigation Pills / Tabs -->
-    <ul class="nav nav-pills return-nav-pills gap-1.5 mb-3 flex-nowrap overflow-auto py-1" role="tablist">
-      <li class="nav-item" role="presentation">
-        <button
-          type="button"
-          class="nav-link text-nowrap d-flex align-items-center gap-2 py-2 px-3 small fw-medium"
-          :class="{ active: activeTab === 'sales_return' }"
-          @click="activeTab = 'sales_return'">
-          <i class="bi bi-arrow-return-left"></i>
-          <span>বিক্রয় ফেরত ও এক্সচেঞ্জ ({{ toBengaliNumber(salesReturnsList.length) }})</span>
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button
-          type="button"
-          class="nav-link text-nowrap d-flex align-items-center gap-2 py-2 px-3 small fw-medium"
-          :class="{ active: activeTab === 'purchase_return' }"
-          @click="activeTab = 'purchase_return'">
-          <i class="bi bi-truck"></i>
-          <span>ক্রয় ফেরত / ডেবিট নোট ({{ toBengaliNumber(purchaseReturnsList.length) }})</span>
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button
-          type="button"
-          class="nav-link text-nowrap d-flex align-items-center gap-2 py-2 px-3 small fw-medium"
-          :class="{ active: activeTab === 'policy' }"
-          @click="activeTab = 'policy'">
-          <i class="bi bi-shield-check"></i>
-          <span>দোকানের রিটার্ন পলিসি</span>
-        </button>
-      </li>
-    </ul>
+    <div class="return-tabs-bar mb-3">
+      <ul class="nav nav-pills return-nav-pills gap-2 flex-nowrap overflow-auto py-1" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button
+            type="button"
+            class="nav-link text-nowrap d-inline-flex align-items-center gap-2 py-2 px-3 small fw-semibold"
+            :class="{ active: activeTab === 'sales_return' }"
+            @click="activeTab = 'sales_return'">
+            <i class="bi bi-arrow-return-left tab-icon text-danger"></i>
+            <span>বিক্রয় ফেরত তালিকা</span>
+            <span class="badge rounded-pill tab-count">{{ toBengaliNumber(salesReturnsList.length) }}</span>
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button
+            type="button"
+            class="nav-link text-nowrap d-inline-flex align-items-center gap-2 py-2 px-3 small fw-semibold"
+            :class="{ active: activeTab === 'new_sales_return' }"
+            @click="openNewSalesReturnTab">
+            <i class="bi bi-plus-circle-fill tab-icon text-success"></i>
+            <span>নতুন বিক্রয় ফেরত / এক্সচেঞ্জ</span>
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button
+            type="button"
+            class="nav-link text-nowrap d-inline-flex align-items-center gap-2 py-2 px-3 small fw-semibold"
+            :class="{ active: activeTab === 'purchase_return' }"
+            @click="activeTab = 'purchase_return'">
+            <i class="bi bi-truck tab-icon text-primary"></i>
+            <span>ক্রয় ফেরত তালিকা</span>
+            <span class="badge rounded-pill tab-count">{{ toBengaliNumber(purchaseReturnsList.length) }}</span>
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button
+            type="button"
+            class="nav-link text-nowrap d-inline-flex align-items-center gap-2 py-2 px-3 small fw-semibold"
+            :class="{ active: activeTab === 'new_purchase_return' }"
+            @click="openNewPurchaseReturnTab">
+            <i class="bi bi-box-arrow-left tab-icon text-info"></i>
+            <span>নতুন ক্রয় ফেরত</span>
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button
+            type="button"
+            class="nav-link text-nowrap d-inline-flex align-items-center gap-2 py-2 px-3 small fw-semibold"
+            :class="{ active: activeTab === 'policy' }"
+            @click="activeTab = 'policy'">
+            <i class="bi bi-shield-check tab-icon text-warning"></i>
+            <span>দোকানের রিটার্ন পলিসি</span>
+          </button>
+        </li>
+      </ul>
+    </div>
 
     <!-- Tab 1: বিক্রয় ফেরত ও এক্সচেঞ্জ তালিকা -->
     <div v-show="activeTab === 'sales_return'">
@@ -147,22 +157,33 @@
                   <td>
                     <span
                       class="badge"
-                      :class="ret.returnType === 'exchange' ? 'bg-info-subtle text-info border border-info-subtle' : ret.returnType === 'due_adjustment' ? 'bg-warning-subtle text-warning border border-warning-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle'">
+                      :class="ret.returnType === 'store_credit' ? 'bg-success-subtle text-success border border-success-subtle' : ret.returnType === 'exchange' ? 'bg-info-subtle text-info border border-info-subtle' : ret.returnType === 'due_adjustment' ? 'bg-warning-subtle text-warning border border-warning-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle'">
                       {{ returnTypeLabel(ret.returnType) }}
                     </span>
                     <div class="text-muted" style="font-size: 11px;">
                       {{ toBengaliNumber(ret.items?.length || 0) }} টি ফেরত
-                      <span v-if="ret.exchangeItems?.length"> / {{ toBengaliNumber(ret.exchangeItems.length) }} টি বদল</span>
                     </div>
                   </td>
                   <td class="text-end fw-semibold">৳ {{ toBengaliNumber(formatAmount(ret.returnTotal)) }}</td>
                   <td class="text-end">
-                    <span v-if="Number(ret.exchangeTotal) > 0" class="text-primary fw-semibold">
+                    <span v-if="ret.returnType === 'store_credit'">
+                      <span v-if="ret.creditUsed" class="badge bg-secondary-subtle text-secondary">ব্যবহৃত</span>
+                      <router-link
+                        v-else
+                        :to="`/sales?creditId=${ret.id}`"
+                        class="btn btn-xs btn-success text-white py-0.5 px-2 text-decoration-none">
+                        <i class="bi bi-cart-check me-1"></i>POS-এ ব্যবহার
+                      </router-link>
+                    </span>
+                    <span v-else-if="Number(ret.exchangeTotal) > 0" class="text-primary fw-semibold">
                       ৳ {{ toBengaliNumber(formatAmount(ret.exchangeTotal)) }}
                     </span>
                     <span v-else class="text-muted">-</span>
                   </td>
                   <td class="text-end">
+                    <div v-if="Number(ret.creditAmount) > 0" class="text-success fw-semibold">
+                      ক্রেডিট: ৳ {{ toBengaliNumber(formatAmount(ret.creditAmount)) }}
+                    </div>
                     <div v-if="Number(ret.refundAmount) > 0" class="text-danger fw-semibold">
                       রিফান্ড: ৳ {{ toBengaliNumber(formatAmount(ret.refundAmount)) }}
                     </div>
@@ -190,7 +211,127 @@
       </div>
     </div>
 
-    <!-- Tab 2: ক্রয় ফেরত তালিকা -->
+    <!-- Tab 2: নতুন বিক্রয় ফেরত / এক্সচেঞ্জ (Inline Tab, No Popup) -->
+    <div v-show="activeTab === 'new_sales_return'">
+      <div class="card border shadow-sm">
+        <div class="card-header bg-transparent border-bottom py-2.5 d-flex align-items-center justify-content-between">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-arrow-return-left text-danger fs-5"></i>
+            <h6 class="m-0 fw-bold">নতুন বিক্রয় ফেরত / এক্সচেঞ্জ এন্ট্রি</h6>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary" @click="activeTab = 'sales_return'">
+            তালিকায় ফিরুন
+          </button>
+        </div>
+        <div class="card-body p-3 p-md-4 small">
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">বিক্রয় ইনভয়েস নির্বাচন করুন *</label>
+              <select v-model="srForm.saleId" class="form-select form-select-sm" @change="loadSaleInvoice">
+                <option :value="null">-- ইনভয়েস বাছুন --</option>
+                <option v-for="s in salesOptions" :key="s.id" :value="s.id">
+                  {{ s.invoiceNumber }} — {{ s.customerName || 'নগদ' }} (৳{{ formatAmount(s.totalAmount) }})
+                </option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">ফেরতের ধরন *</label>
+              <select v-model="srForm.returnType" class="form-select form-select-sm">
+                <option value="store_credit">স্টোর ক্রেডিট / এক্সচেঞ্জ ভাউচার</option>
+                <option value="cash_refund">নগদ টাকা রিফান্ড</option>
+                <option value="due_adjustment">বকেয়া সমন্বয়</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">তারিখ</label>
+              <input v-model="srForm.returnDate" type="date" class="form-control form-control-sm" />
+            </div>
+          </div>
+
+          <!-- ফেরত পণ্যের তালিকা -->
+          <div v-if="selectedSale" class="mb-3">
+            <div class="fw-bold mb-1 text-danger">
+              ফেরত আসা পণ্যসমূহ (মূল বকেয়া: ৳{{ toBengaliNumber(formatAmount(selectedSale.dueAmount)) }})
+            </div>
+            <div class="table-responsive border rounded">
+              <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>পণ্য</th>
+                    <th class="text-center">ফেরতযোগ্য</th>
+                    <th style="width: 130px;">ভালো (স্টকে যোগ)</th>
+                    <th style="width: 130px;">নষ্ট / ড্যামেজড</th>
+                    <th class="text-end">দর</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="item in srForm.items" :key="item.saleItemId">
+                    <td>{{ item.name }}</td>
+                    <td class="text-center fw-semibold">{{ toBengaliNumber(item.returnableQuantity) }}</td>
+                    <td>
+                      <input
+                        v-model.number="item.goodQty"
+                        type="number"
+                        min="0"
+                        :max="item.returnableQuantity - (Number(item.damagedQty) || 0)"
+                        class="form-control form-control-sm border-success" />
+                    </td>
+                    <td>
+                      <input
+                        v-model.number="item.damagedQty"
+                        type="number"
+                        min="0"
+                        :max="item.returnableQuantity - (Number(item.goodQty) || 0)"
+                        class="form-control form-control-sm border-danger" />
+                    </td>
+                    <td class="text-end">৳ {{ toBengaliNumber(formatAmount(item.unitPrice)) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- স্টোর ক্রেডিট তথ্য -->
+          <div v-if="srForm.returnType === 'store_credit'" class="alert alert-success py-2 px-3 small mb-3">
+            <i class="bi bi-ticket-perforated me-1"></i>
+            <strong>স্টোর ক্রেডিট / এক্সচেঞ্জ ভাউচার:</strong> রিটার্ন সেভ করলে ফেরত মূল্যের সমান ক্রেডিট তৈরি হবে, যা <strong>বিক্রয় (POS)</strong> পেজে নতুন যেকোনো পণ্য কেনার সময় বিল থেকে বাদ দেওয়া যাবে।
+          </div>
+
+          <!-- লাইভ হিসাব সারাংশ -->
+          <div class="p-3 border rounded mb-3">
+            <div class="d-flex justify-content-between">
+              <span>ফেরত পণ্যের মোট মূল্য:</span>
+              <strong class="text-danger fs-6">৳ {{ toBengaliNumber(formatAmount(srReturnTotal)) }}</strong>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">পেমেন্ট মাধ্যম</label>
+              <select v-model="srForm.paymentMethod" class="form-select form-select-sm">
+                <option value="cash">নগদ (Cash)</option>
+                <option value="bkash">বিকাশ</option>
+                <option value="nagad">নগদ (Nagad)</option>
+                <option value="bank">ব্যাংক</option>
+              </select>
+            </div>
+            <div class="col-md-8">
+              <label class="form-label fw-semibold">ফেরতের কারণ</label>
+              <input v-model="srForm.reason" type="text" class="form-control form-control-sm" placeholder="যেমন: সাইজ পরিবর্তন / ত্রুটিযুক্ত পণ্য" />
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-sm btn-secondary px-3" @click="activeTab = 'sales_return'">বাতিল</button>
+            <button type="button" class="btn btn-sm btn-danger px-4 fw-semibold" :disabled="submitting" @click="submitSalesReturn">
+              {{ submitting ? 'সংরক্ষণ হচ্ছে...' : 'রিটার্ন নিশ্চিত করুন' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 3: ক্রয় ফেরত তালিকা -->
     <div v-show="activeTab === 'purchase_return'">
       <div class="card border shadow-sm">
         <div class="card-header bg-transparent border-bottom py-2.5 d-flex align-items-center justify-content-between flex-wrap gap-2">
@@ -273,7 +414,96 @@
       </div>
     </div>
 
-    <!-- Tab 3: দোকানের রিটার্ন পলিসি -->
+    <!-- Tab 4: নতুন ক্রয় ফেরত (Inline Tab, No Popup) -->
+    <div v-show="activeTab === 'new_purchase_return'">
+      <div class="card border shadow-sm">
+        <div class="card-header bg-transparent border-bottom py-2.5 d-flex align-items-center justify-content-between">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-box-arrow-left text-primary fs-5"></i>
+            <h6 class="m-0 fw-bold">নতুন ক্রয় ফেরত (সাপ্লায়ার ডেবিট নোট)</h6>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary" @click="activeTab = 'purchase_return'">
+            তালিকায় ফিরুন
+          </button>
+        </div>
+        <div class="card-body p-3 p-md-4 small">
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">ক্রয় চালান নির্বাচন করুন *</label>
+              <select v-model="prForm.purchaseId" class="form-select form-select-sm" @change="loadPurchaseChallan">
+                <option :value="null">-- ক্রয় চালান বাছুন --</option>
+                <option v-for="p in purchaseOptions" :key="p.id" :value="p.id">
+                  {{ p.challanNumber || `PUR-${p.id}` }} — {{ p.supplierName || p.supplier?.name || 'সাপ্লায়ার' }} (৳{{ formatAmount(p.totalAmount) }})
+                </option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">সমন্বয়ের ধরন</label>
+              <select v-model="prForm.returnType" class="form-select form-select-sm">
+                <option value="due_adjustment">বকেয়া দেনা সমন্বয়</option>
+                <option value="cash_refund">নগদ টাকা ফেরত</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">তারিখ</label>
+              <input v-model="prForm.returnDate" type="date" class="form-control form-control-sm" />
+            </div>
+          </div>
+
+          <div v-if="selectedPurchase" class="mb-3">
+            <div class="fw-bold mb-1 text-primary">
+              ফেরত পাঠানো পণ্যসমূহ (বকেয়া দেনা: ৳{{ toBengaliNumber(formatAmount(selectedPurchase.dueAmount)) }})
+            </div>
+            <div class="table-responsive border rounded">
+              <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>পণ্য</th>
+                    <th class="text-center">ফেরতযোগ্য</th>
+                    <th style="width: 100px;">পরিমাণ</th>
+                    <th class="text-end">ক্রয় দর</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="item in prForm.items" :key="item.purchaseItemId">
+                    <td>{{ item.name }}</td>
+                    <td class="text-center">{{ toBengaliNumber(item.returnableQuantity) }}</td>
+                    <td>
+                      <input
+                        v-model.number="item.quantity"
+                        type="number"
+                        min="0"
+                        :max="item.returnableQuantity"
+                        class="form-control form-control-sm" />
+                    </td>
+                    <td class="text-end">৳ {{ toBengaliNumber(formatAmount(item.unitPrice)) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-between p-2.5 border rounded bg-light mb-3 fw-bold">
+            <span>মোট ক্রয় ফেরত মূল্য:</span>
+            <span class="text-primary">৳ {{ toBengaliNumber(formatAmount(prReturnTotal)) }}</span>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold">ফেরতের কারণ</label>
+            <input v-model="prForm.reason" type="text" class="form-control form-control-sm" placeholder="যেমন: ত্রুটিযুক্ত মাল" />
+          </div>
+
+          <div class="d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-sm btn-secondary px-3" @click="activeTab = 'purchase_return'">বাতিল</button>
+            <button type="button" class="btn btn-sm btn-primary px-4 fw-semibold" :disabled="submitting" @click="submitPurchaseReturn">
+              {{ submitting ? 'সংরক্ষণ হচ্ছে...' : 'ক্রয় ফেরত নিশ্চিত করুন' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 5: দোকানের রিটার্ন পলিসি -->
     <div v-show="activeTab === 'policy'">
       <div class="row g-3">
         <div class="col-12 col-lg-7">
@@ -366,251 +596,6 @@
         </div>
       </div>
     </div>
-
-    <!-- Modal 1: নতুন বিক্রয় ফেরত / এক্সচেঞ্জ -->
-    <div v-if="showSalesModal" class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
-      <div class="modal-dialog modal-lg modal-dialog-scrollable">
-        <div class="modal-content">
-          <div class="modal-header py-2.5">
-            <h6 class="modal-title fw-bold">
-              <i class="bi bi-arrow-return-left text-danger me-1"></i>নতুন বিক্রয় ফেরত / এক্সচেঞ্জ
-            </h6>
-            <button type="button" class="btn-close" @click="showSalesModal = false"></button>
-          </div>
-          <div class="modal-body small">
-            <div class="row g-2 mb-3">
-              <div class="col-md-6">
-                <label class="form-label fw-semibold">বিক্রয় ইনভয়েস নির্বাচন করুন *</label>
-                <select v-model="srForm.saleId" class="form-select form-select-sm" @change="loadSaleInvoice">
-                  <option :value="null">-- ইনভয়েস বাছুন --</option>
-                  <option v-for="s in salesOptions" :key="s.id" :value="s.id">
-                    {{ s.invoiceNumber }} — {{ s.customerName || 'নগদ' }} (৳{{ formatAmount(s.totalAmount) }})
-                  </option>
-                </select>
-              </div>
-              <div class="col-md-3">
-                <label class="form-label fw-semibold">ফেরতের ধরন *</label>
-                <select v-model="srForm.returnType" class="form-select form-select-sm">
-                  <option value="exchange">এক্সচেঞ্জ (পণ্য বদল)</option>
-                  <option value="cash_refund">নগদ টাকা রিফান্ড</option>
-                  <option value="due_adjustment">বকেয়া সমন্বয়</option>
-                </select>
-              </div>
-              <div class="col-md-3">
-                <label class="form-label fw-semibold">তারিখ</label>
-                <input v-model="srForm.returnDate" type="date" class="form-control form-control-sm" />
-              </div>
-            </div>
-
-            <!-- ফেরত পণ্যের তালিকা -->
-            <div v-if="selectedSale" class="mb-3">
-              <div class="fw-bold mb-1 text-danger">ফেরত আসা পণ্যসমূহ (মূল বকেয়া: ৳{{ toBengaliNumber(formatAmount(selectedSale.dueAmount)) }})</div>
-              <div class="table-responsive border rounded">
-                <table class="table table-sm align-middle mb-0">
-                  <thead class="table-light">
-                    <tr>
-                      <th>পণ্য</th>
-                      <th class="text-center">ফেরতযোগ্য</th>
-                      <th style="width: 90px;">পরিমাণ</th>
-                      <th style="width: 130px;">অবস্থা</th>
-                      <th class="text-end">দর</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="item in srForm.items" :key="item.saleItemId">
-                      <td>{{ item.name }}</td>
-                      <td class="text-center">{{ toBengaliNumber(item.returnableQuantity) }}</td>
-                      <td>
-                        <input
-                          v-model.number="item.quantity"
-                          type="number"
-                          min="0"
-                          :max="item.returnableQuantity"
-                          class="form-control form-control-sm" />
-                      </td>
-                      <td>
-                        <select v-model="item.condition" class="form-select form-select-sm">
-                          <option value="good">ভালো (স্টকে যোগ)</option>
-                          <option value="damaged">নষ্ট/ডিফেক্টিভ</option>
-                        </select>
-                      </td>
-                      <td class="text-end">৳ {{ toBengaliNumber(formatAmount(item.unitPrice)) }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- এক্সচেঞ্জ পণ্য (যদি returnType === 'exchange') -->
-            <div v-if="srForm.returnType === 'exchange'" class="mb-3 p-2.5 border rounded bg-light">
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="fw-bold text-primary">এক্সচেঞ্জ হিসেবে নতুন পণ্য</span>
-                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" @click="addExchangeRow">
-                  + পণ্য যোগ করুন
-                </button>
-              </div>
-              <div v-for="(ex, idx) in srForm.exchangeItems" :key="idx" class="row g-2 mb-2 align-items-center">
-                <div class="col-6">
-                  <select v-model="ex.itemId" class="form-select form-select-sm" @change="onExchangeItemChange(ex)">
-                    <option :value="null">-- স্টক থেকে পণ্য বাছুন --</option>
-                    <option v-for="inv in inventoryItems" :key="inv.id" :value="inv.id">
-                      {{ inv.name }} (স্টক: {{ inv.stockQuantity }} | ৳{{ inv.sellingPrice }})
-                    </option>
-                  </select>
-                </div>
-                <div class="col-2">
-                  <input v-model.number="ex.quantity" type="number" min="1" class="form-control form-control-sm" placeholder="সংখ্যা" />
-                </div>
-                <div class="col-3">
-                  <input v-model.number="ex.unitPrice" type="number" min="0" class="form-control form-control-sm" placeholder="দর" />
-                </div>
-                <div class="col-1 text-end">
-                  <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" @click="srForm.exchangeItems.splice(idx, 1)">
-                    <i class="bi bi-x"></i>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- লাইভ হিসাব সারাংশ -->
-            <div class="p-2.5 border rounded bg-white mb-2">
-              <div class="d-flex justify-content-between">
-                <span>ফেরত পণ্যের মোট মূল্য:</span>
-                <strong>৳ {{ toBengaliNumber(formatAmount(srReturnTotal)) }}</strong>
-              </div>
-              <div v-if="srForm.returnType === 'exchange'" class="d-flex justify-content-between text-primary">
-                <span>নতুন এক্সচেঞ্জ পণ্যের মূল্য:</span>
-                <strong>৳ {{ toBengaliNumber(formatAmount(srExchangeTotal)) }}</strong>
-              </div>
-              <div v-if="srForm.returnType === 'exchange'" class="d-flex justify-content-between border-top pt-1 mt-1 fw-bold">
-                <span>{{ srNetDiff > 0 ? 'কাস্টমার আরও দেবেন:' : srNetDiff < 0 ? 'কাস্টমার ফেরত পাবেন:' : 'সমান মূল্য (কোনো লেনদেন নেই):' }}</span>
-                <span :class="srNetDiff > 0 ? 'text-success' : srNetDiff < 0 ? 'text-danger' : ''">
-                  ৳ {{ toBengaliNumber(formatAmount(Math.abs(srNetDiff))) }}
-                </span>
-              </div>
-              <div v-if="srForm.returnType === 'exchange' && srNetDiff > 0" class="row g-2 align-items-center mt-2 pt-2 border-top">
-                <div class="col-6">
-                  <label class="form-label mb-0 fw-semibold">নগদ জমা (বাকি থাকলে কম দিন)</label>
-                </div>
-                <div class="col-6">
-                  <input
-                    v-model.number="srForm.paidAmount"
-                    type="number"
-                    min="0"
-                    :max="srNetDiff"
-                    class="form-control form-control-sm text-end"
-                    :placeholder="String(srNetDiff)" />
-                </div>
-              </div>
-            </div>
-
-            <div class="row g-2">
-              <div class="col-md-4">
-                <label class="form-label fw-semibold">পেমেন্ট মাধ্যম</label>
-                <select v-model="srForm.paymentMethod" class="form-select form-select-sm">
-                  <option value="cash">নগদ (Cash)</option>
-                  <option value="bkash">বিকাশ</option>
-                  <option value="nagad">নগদ (Nagad)</option>
-                  <option value="bank">ব্যাংক</option>
-                </select>
-              </div>
-              <div class="col-md-8">
-                <label class="form-label fw-semibold">ফেরতের কারণ</label>
-                <input v-model="srForm.reason" type="text" class="form-control form-control-sm" placeholder="যেমন: সাইজ পরিবর্তন / ত্রুটিযুক্ত পণ্য" />
-              </div>
-            </div>
-          </div>
-          <div class="modal-footer py-2">
-            <button type="button" class="btn btn-sm btn-secondary" @click="showSalesModal = false">বাতিল</button>
-            <button type="button" class="btn btn-sm btn-danger" :disabled="submitting" @click="submitSalesReturn">
-              {{ submitting ? 'সংরক্ষণ হচ্ছে...' : 'রিটার্ন নিশ্চিত করুন' }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Modal 2: নতুন ক্রয় ফেরত -->
-    <div v-if="showPurchaseModal" class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
-      <div class="modal-dialog modal-lg modal-dialog-scrollable">
-        <div class="modal-content">
-          <div class="modal-header py-2.5">
-            <h6 class="modal-title fw-bold">
-              <i class="bi bi-box-arrow-left text-primary me-1"></i>নতুন ক্রয় ফেরত (সাপ্লায়ার)
-            </h6>
-            <button type="button" class="btn-close" @click="showPurchaseModal = false"></button>
-          </div>
-          <div class="modal-body small">
-            <div class="row g-2 mb-3">
-              <div class="col-md-6">
-                <label class="form-label fw-semibold">ক্রয় চালান নির্বাচন করুন *</label>
-                <select v-model="prForm.purchaseId" class="form-select form-select-sm" @change="loadPurchaseChallan">
-                  <option :value="null">-- ক্রয় চালান বাছুন --</option>
-                  <option v-for="p in purchaseOptions" :key="p.id" :value="p.id">
-                    {{ p.challanNumber || `PUR-${p.id}` }} — {{ p.supplierName || p.supplier?.name || 'সাপ্লায়ার' }} (৳{{ formatAmount(p.totalAmount) }})
-                  </option>
-                </select>
-              </div>
-              <div class="col-md-3">
-                <label class="form-label fw-semibold">সমন্বয়ের ধরন</label>
-                <select v-model="prForm.returnType" class="form-select form-select-sm">
-                  <option value="due_adjustment">বকেয়া দেনা সমন্বয়</option>
-                  <option value="cash_refund">নগদ টাকা ফেরত</option>
-                </select>
-              </div>
-              <div class="col-md-3">
-                <label class="form-label fw-semibold">তারিখ</label>
-                <input v-model="prForm.returnDate" type="date" class="form-control form-control-sm" />
-              </div>
-            </div>
-
-            <div v-if="selectedPurchase" class="mb-3">
-              <div class="fw-bold mb-1 text-primary">ফেরত পাঠানো পণ্যসমূহ (বকেয়া দেনা: ৳{{ toBengaliNumber(formatAmount(selectedPurchase.dueAmount)) }})</div>
-              <div class="table-responsive border rounded">
-                <table class="table table-sm align-middle mb-0">
-                  <thead class="table-light">
-                    <tr>
-                      <th>পণ্য</th>
-                      <th class="text-center">ফেরতযোগ্য</th>
-                      <th style="width: 100px;">পরিমাণ</th>
-                      <th class="text-end">ক্রয় দর</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="item in prForm.items" :key="item.purchaseItemId">
-                      <td>{{ item.name }}</td>
-                      <td class="text-center">{{ toBengaliNumber(item.returnableQuantity) }}</td>
-                      <td>
-                        <input
-                          v-model.number="item.quantity"
-                          type="number"
-                          min="0"
-                          :max="item.returnableQuantity"
-                          class="form-control form-control-sm" />
-                      </td>
-                      <td class="text-end">৳ {{ toBengaliNumber(formatAmount(item.unitPrice)) }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div class="d-flex justify-content-between p-2 border rounded bg-light mb-2 fw-bold">
-              <span>মোট ক্রয় ফেরত মূল্য:</span>
-              <span class="text-primary">৳ {{ toBengaliNumber(formatAmount(prReturnTotal)) }}</span>
-            </div>
-
-            <input v-model="prForm.reason" type="text" class="form-control form-control-sm" placeholder="ফেরতের কারণ (যেমন: ত্রুটিযুক্ত মাল)" />
-          </div>
-          <div class="modal-footer py-2">
-            <button type="button" class="btn btn-sm btn-secondary" @click="showPurchaseModal = false">বাতিল</button>
-            <button type="button" class="btn btn-sm btn-primary" :disabled="submitting" @click="submitPurchaseReturn">
-              {{ submitting ? 'সংরক্ষণ হচ্ছে...' : 'ক্রয় ফেরত নিশ্চিত করুন' }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -618,9 +603,11 @@
 import { ref, computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import axios from "axios";
+import Select from "@/components/Select.vue";
+import { matchProductSearch } from "@/helpers/product-search";
 
 const route = useRoute();
-const activeTab = ref<"sales_return" | "purchase_return" | "policy">("sales_return");
+const activeTab = ref<"sales_return" | "new_sales_return" | "purchase_return" | "new_purchase_return" | "policy">("sales_return");
 
 const toast = ref({ show: false, message: "", type: "success" as "success" | "danger" | "warning" });
 function showToast(message: string, type: "success" | "danger" | "warning" = "success") {
@@ -641,22 +628,47 @@ const purchaseSearch = ref("");
 const salesOptions = ref<any[]>([]);
 const purchaseOptions = ref<any[]>([]);
 const inventoryItems = ref<any[]>([]);
+const exchangeBarcodeQuery = ref("");
+const selectedExchangeSubCategoryId = ref<number | null>(null);
+const selectedExchangeProduct = ref<any>(null);
+const exchangeSelectResetKey = ref(0);
+
+const exchangeSubCategoryOptions = computed(() => {
+  const map = new Map<number, string>();
+  inventoryItems.value.forEach((it) => {
+    if (it.subCategoryId && (it.subCategory?.name || it.subCategoryName)) {
+      map.set(Number(it.subCategoryId), it.subCategory?.name || it.subCategoryName);
+    }
+  });
+  return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+});
+
+const exchangeProductOptions = computed(() => {
+  let list = inventoryItems.value;
+  if (selectedExchangeSubCategoryId.value) {
+    list = list.filter((it) => Number(it.subCategoryId) === Number(selectedExchangeSubCategoryId.value));
+  }
+  return list.map((it) => ({
+    ...it,
+    displayName: `${it.name} (${it.barcode || it.code || `#${it.id}`}) — ৳${it.sellingPrice}`
+  }));
+});
+
+function filterExchangeProduct(option: any, _label: string, search: string) {
+  return matchProductSearch(option, search);
+}
 
 const submitting = ref(false);
-const showSalesModal = ref(false);
 const selectedSale = ref<any>(null);
 const srForm = ref({
   saleId: null as number | null,
-  returnType: "exchange" as "cash_refund" | "due_adjustment" | "exchange",
+  returnType: "store_credit" as "store_credit" | "cash_refund" | "due_adjustment",
   returnDate: new Date().toISOString().slice(0, 10),
   paymentMethod: "cash",
   reason: "",
-  paidAmount: undefined as number | undefined,
-  items: [] as any[],
-  exchangeItems: [] as any[]
+  items: [] as any[]
 });
 
-const showPurchaseModal = ref(false);
 const selectedPurchase = ref<any>(null);
 const prForm = ref({
   purchaseId: null as number | null,
@@ -699,6 +711,7 @@ function formatDate(d: string | undefined): string {
 }
 
 function returnTypeLabel(type: string): string {
+  if (type === "store_credit") return "স্টোর ক্রেডিট";
   if (type === "exchange") return "এক্সচেঞ্জ";
   if (type === "due_adjustment") return "বকেয়া সমন্বয়";
   return "নগদ রিফান্ড";
@@ -725,12 +738,11 @@ const filteredPurchaseReturns = computed(() => {
 });
 
 const srReturnTotal = computed(() =>
-  srForm.value.items.reduce((sum, i) => sum + (Number(i.quantity) || 0) * (Number(i.unitPrice) || 0), 0)
+  srForm.value.items.reduce(
+    (sum, i) => sum + ((Number(i.goodQty) || 0) + (Number(i.damagedQty) || 0)) * (Number(i.unitPrice) || 0),
+    0
+  )
 );
-const srExchangeTotal = computed(() =>
-  srForm.value.exchangeItems.reduce((sum, i) => sum + (Number(i.quantity) || 0) * (Number(i.unitPrice) || 0), 0)
-);
-const srNetDiff = computed(() => srExchangeTotal.value - srReturnTotal.value);
 
 const prReturnTotal = computed(() =>
   prForm.value.items.reduce((sum, i) => sum + (Number(i.quantity) || 0) * (Number(i.unitPrice) || 0), 0)
@@ -792,18 +804,16 @@ async function savePolicy() {
   }
 }
 
-async function openSalesReturnModal() {
-  showSalesModal.value = true;
+async function openNewSalesReturnTab() {
+  activeTab.value = "new_sales_return";
   selectedSale.value = null;
   srForm.value = {
     saleId: null,
-    returnType: "exchange",
+    returnType: "store_credit",
     returnDate: new Date().toISOString().slice(0, 10),
     paymentMethod: "cash",
     reason: "",
-    paidAmount: undefined,
-    items: [],
-    exchangeItems: []
+    items: []
   };
   try {
     const [sRes, iRes] = await Promise.all([
@@ -833,33 +843,91 @@ async function loadSaleInvoice() {
         itemId: i.itemId,
         name: i.name,
         returnableQuantity: i.returnableQuantity,
-        quantity: 0,
-        unitPrice: Number(i.unitPrice || 0),
-        condition: "good"
+        goodQty: 0,
+        damagedQty: 0,
+        unitPrice: Number(i.unitPrice || 0)
       }));
   } catch {
     showToast("ইনভয়েসের বিস্তারিত লোড করা যায়নি", "danger");
   }
 }
 
-function addExchangeRow() {
-  srForm.value.exchangeItems.push({ itemId: null, quantity: 1, unitPrice: 0 });
+function addExchangeItemFromSearch(inv: any) {
+  if (!inv || Number(inv.stockQuantity) <= 0) {
+    showToast("এই পণ্যের স্টক নেই!", "warning");
+    return;
+  }
+  const existing = srForm.value.exchangeItems.find((e) => e.itemId === inv.id);
+  if (existing) {
+    if (existing.quantity < Number(inv.stockQuantity)) {
+      existing.quantity += 1;
+    } else {
+      showToast("সর্বোচ্চ স্টক পরিমাণ পূর্ণ হয়েছে", "warning");
+    }
+  } else {
+    srForm.value.exchangeItems.push({
+      itemId: inv.id,
+      name: inv.name,
+      barcode: inv.barcode || inv.code || "",
+      maxStock: Number(inv.stockQuantity) || 0,
+      quantity: 1,
+      unitPrice: Number(inv.sellingPrice || 0)
+    });
+  }
 }
 
-function onExchangeItemChange(row: any) {
-  const found = inventoryItems.value.find((i) => i.id === row.itemId);
-  if (found) row.unitPrice = Number(found.sellingPrice || 0);
+function handleExchangeProductSelect(val: any) {
+  if (!val) return;
+  addExchangeItemFromSearch(val);
+  selectedExchangeProduct.value = null;
+  exchangeSelectResetKey.value += 1;
+}
+
+function handleExchangeBarcodeScan() {
+  const q = exchangeBarcodeQuery.value.trim().toLowerCase();
+  if (!q) return;
+  const exact = inventoryItems.value.find(
+    (i) => (i.barcode || "").toLowerCase() === q || (i.code || "").toLowerCase() === q
+  );
+  if (exact) {
+    addExchangeItemFromSearch(exact);
+    exchangeBarcodeQuery.value = "";
+  } else {
+    showToast("এই বারকোডের কোনো পণ্য পাওয়া যায়নি", "warning");
+  }
 }
 
 async function submitSalesReturn() {
-  const chosenItems = srForm.value.items.filter((i) => Number(i.quantity) > 0);
-  if (!srForm.value.saleId || chosenItems.length === 0) {
-    showToast("ইনভয়েস এবং অন্তত একটি ফেরত পণ্যের পরিমাণ দিন", "warning");
-    return;
+  const payloadItems: any[] = [];
+  for (const i of srForm.value.items) {
+    const g = Number(i.goodQty) || 0;
+    const d = Number(i.damagedQty) || 0;
+    if (g + d > i.returnableQuantity) {
+      showToast(`"${i.name}" সর্বোচ্চ ${i.returnableQuantity} টি ফেরত নেওয়া যাবে`, "warning");
+      return;
+    }
+    if (g > 0) {
+      payloadItems.push({
+        saleItemId: i.saleItemId,
+        itemId: i.itemId,
+        quantity: g,
+        unitPrice: Number(i.unitPrice),
+        condition: "good"
+      });
+    }
+    if (d > 0) {
+      payloadItems.push({
+        saleItemId: i.saleItemId,
+        itemId: i.itemId,
+        quantity: d,
+        unitPrice: Number(i.unitPrice),
+        condition: "damaged"
+      });
+    }
   }
-  const chosenExchange = srForm.value.exchangeItems.filter((i) => i.itemId && Number(i.quantity) > 0);
-  if (srForm.value.returnType === "exchange" && chosenExchange.length === 0) {
-    showToast("এক্সচেঞ্জের জন্য অন্তত একটি নতুন পণ্য নির্বাচন করুন", "warning");
+
+  if (!srForm.value.saleId || payloadItems.length === 0) {
+    showToast("ইনভয়েস এবং অন্তত একটি ফেরত পণ্যের পরিমাণ দিন", "warning");
     return;
   }
 
@@ -871,18 +939,10 @@ async function submitSalesReturn() {
       returnDate: srForm.value.returnDate,
       paymentMethod: srForm.value.paymentMethod,
       reason: srForm.value.reason,
-      paidAmount: srForm.value.returnType === "exchange" && srNetDiff.value > 0 && srForm.value.paidAmount !== undefined ? Number(srForm.value.paidAmount) : undefined,
-      items: chosenItems.map((i) => ({
-        saleItemId: i.saleItemId,
-        itemId: i.itemId,
-        quantity: Number(i.quantity),
-        unitPrice: Number(i.unitPrice),
-        condition: i.condition
-      })),
-      exchangeItems: srForm.value.returnType === "exchange" ? chosenExchange : []
+      items: payloadItems
     });
     showToast("বিক্রয় ফেরত সফলভাবে সংরক্ষিত হয়েছে!", "success");
-    showSalesModal.value = false;
+    activeTab.value = "sales_return";
     fetchSalesReturns();
   } catch (err: any) {
     showToast(err?.response?.data?.message || "বিক্রয় ফেরত সংরক্ষণ ব্যর্থ হয়েছে", "danger");
@@ -902,8 +962,8 @@ async function cancelSalesReturn(id: number) {
   }
 }
 
-async function openPurchaseReturnModal() {
-  showPurchaseModal.value = true;
+async function openNewPurchaseReturnTab() {
+  activeTab.value = "new_purchase_return";
   selectedPurchase.value = null;
   prForm.value = {
     purchaseId: null,
@@ -967,7 +1027,7 @@ async function submitPurchaseReturn() {
       }))
     });
     showToast("ক্রয় ফেরত সফলভাবে সংরক্ষিত হয়েছে!", "success");
-    showPurchaseModal.value = false;
+    activeTab.value = "purchase_return";
     fetchPurchaseReturns();
   } catch (err: any) {
     showToast(err?.response?.data?.message || "ক্রয় ফেরত সংরক্ষণ ব্যর্থ হয়েছে", "danger");
@@ -996,7 +1056,7 @@ function refreshAll() {
 onMounted(() => {
   refreshAll();
   if (route.query.action === "new") {
-    openSalesReturnModal();
+    openNewSalesReturnTab();
   }
 });
 </script>
@@ -1007,18 +1067,36 @@ onMounted(() => {
   height: 38px;
 }
 .return-nav-pills .nav-link {
-  color: var(--bs-secondary-color, #4b5563);
-  background-color: rgba(0, 0, 0, 0.04);
-  border-radius: 8px;
+  color: #334155;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   transition: all 0.2s ease-in-out;
 }
 .return-nav-pills .nav-link:hover {
-  background-color: rgba(0, 0, 0, 0.08);
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+.return-nav-pills .nav-link .tab-count {
+  background-color: #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+  padding: 2px 7px;
 }
 .return-nav-pills .nav-link.active {
-  background-color: #dc3545;
+  background-color: #e11d48;
+  border-color: #e11d48;
   color: #ffffff !important;
-  box-shadow: 0 2px 4px rgba(220, 53, 69, 0.25);
+  box-shadow: 0 4px 10px rgba(225, 29, 72, 0.25);
+}
+.return-nav-pills .nav-link.active .tab-icon {
+  color: #ffffff !important;
+}
+.return-nav-pills .nav-link.active .tab-count {
+  background-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
 }
 .spin-anim {
   animation: spin 0.8s linear infinite;

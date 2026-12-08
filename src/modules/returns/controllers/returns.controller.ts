@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Handler } from "hono";
-import { db, HttpStatusCodes } from "@/framework/facade.js";
+import { broadcast, db, HttpStatusCodes } from "@/framework/facade.js";
 import { executeRawSql } from "@/framework/database/auto-init.js";
 import {
   customers,
@@ -115,6 +115,10 @@ export async function ensureReturnsTables() {
         "memo_terms" text,
         "updated_at" timestamp with time zone DEFAULT now() NOT NULL
       );
+
+      ALTER TABLE "sales_returns" ADD COLUMN IF NOT EXISTS "credit_amount" numeric(12, 2) DEFAULT '0' NOT NULL;
+      ALTER TABLE "sales_returns" ADD COLUMN IF NOT EXISTS "credit_used" boolean DEFAULT false NOT NULL;
+      ALTER TABLE "sales_returns" ADD COLUMN IF NOT EXISTS "credit_used_sale_id" integer REFERENCES "sales"("id") ON DELETE SET NULL;
     `);
     returnsTablesEnsured = true;
   } catch (err) {
@@ -159,6 +163,9 @@ export const listSalesReturns: Handler = async (c) => {
       refundAmount: salesReturns.refundAmount,
       paidAmount: salesReturns.paidAmount,
       dueAdjustedAmount: salesReturns.dueAdjustedAmount,
+      creditAmount: salesReturns.creditAmount,
+      creditUsed: salesReturns.creditUsed,
+      creditUsedSaleId: salesReturns.creditUsedSaleId,
       paymentMethod: salesReturns.paymentMethod,
       reason: salesReturns.reason,
       notes: salesReturns.notes,
@@ -303,6 +310,7 @@ export const createSalesReturn: Handler = async (c) => {
 
       let returnTotal = 0;
       const preparedReturnItems: any[] = [];
+      const requestedQtyPerSaleItem = new Map<number, number>();
 
       for (const reqItem of returnItemsInput) {
         const saleItem = sItemMap.get(reqItem.saleItemId);
@@ -310,8 +318,10 @@ export const createSalesReturn: Handler = async (c) => {
           throw new Error(`চালানের আইটেম (#${reqItem.saleItemId}) পাওয়া যায়নি`);
         }
         const alreadyReturned = returnedMap.get(saleItem.id) || 0;
+        const soFar = (requestedQtyPerSaleItem.get(saleItem.id) || 0) + Number(reqItem.quantity);
+        requestedQtyPerSaleItem.set(saleItem.id, soFar);
         const maxReturnable = Number(saleItem.quantity) - alreadyReturned;
-        if (reqItem.quantity > maxReturnable) {
+        if (soFar > maxReturnable) {
           throw new Error(
             `"${saleItem.name}" সর্বোচ্চ ${maxReturnable} টি ফেরত নেওয়া যাবে`
           );
@@ -374,9 +384,12 @@ export const createSalesReturn: Handler = async (c) => {
       let refundAmount = 0;
       let paidAmount = 0;
       let dueAdjustedAmount = 0;
+      let creditAmount = 0;
       const currentDue = Number(sale.dueAmount || 0);
 
-      if (returnType === "cash_refund") {
+      if (returnType === "store_credit") {
+        creditAmount = returnTotal;
+      } else if (returnType === "cash_refund") {
         refundAmount = returnTotal;
       } else if (returnType === "due_adjustment") {
         dueAdjustedAmount = Math.min(currentDue, returnTotal);
@@ -429,6 +442,8 @@ export const createSalesReturn: Handler = async (c) => {
           refundAmount: refundAmount.toFixed(2),
           paidAmount: paidAmount.toFixed(2),
           dueAdjustedAmount: dueAdjustedAmount.toFixed(2),
+          creditAmount: creditAmount.toFixed(2),
+          creditUsed: false,
           paymentMethod,
           reason: reason || null,
           notes: notes || null,
@@ -475,6 +490,7 @@ export const createSalesReturn: Handler = async (c) => {
       return created;
     });
 
+    broadcast("catalog.updated", { entity: "item", userId }, { all: true, rooms: ["catalog"] });
     return c.json(
       { message: "বিক্রয় ফেরত সফলভাবে সংরক্ষিত হয়েছে", data: result },
       HttpStatusCodes.CREATED
@@ -568,6 +584,7 @@ export const deleteSalesReturn: Handler = async (c) => {
       await tx.delete(salesReturns).where(eq(salesReturns.id, id));
     });
 
+    broadcast("catalog.updated", { entity: "item", userId }, { all: true, rooms: ["catalog"] });
     return c.json({ message: "বিক্রয় ফেরত বাতিল ও স্টক সমন্বয় করা হয়েছে" }, HttpStatusCodes.OK);
   } catch (err: any) {
     return c.json(
@@ -828,6 +845,7 @@ export const createPurchaseReturn: Handler = async (c) => {
       return created;
     });
 
+    broadcast("catalog.updated", { entity: "item", userId }, { all: true, rooms: ["catalog"] });
     return c.json(
       { message: "ক্রয় ফেরত সফলভাবে সংরক্ষিত হয়েছে", data: result },
       HttpStatusCodes.CREATED
@@ -887,6 +905,7 @@ export const deletePurchaseReturn: Handler = async (c) => {
       await tx.delete(purchaseReturns).where(eq(purchaseReturns.id, id));
     });
 
+    broadcast("catalog.updated", { entity: "item", userId }, { all: true, rooms: ["catalog"] });
     return c.json({ message: "ক্রয় ফেরত বাতিল ও স্টক সমন্বয় করা হয়েছে" }, HttpStatusCodes.OK);
   } catch (err: any) {
     return c.json(
@@ -970,4 +989,71 @@ export const saveReturnPolicy: Handler = async (c) => {
     { message: "রিটার্ন ও এক্সচেঞ্জ পলিসি সফলভাবে সংরক্ষিত হয়েছে", data: saved },
     HttpStatusCodes.OK
   );
+};
+
+// ── STORE CREDITS (POS REDEMPTION) ───────────────────────────────────────────
+
+export const listUnusedCredits: Handler = async (c) => {
+  await ensureReturnsTables();
+  const userId = getUserId(c);
+
+  const rows = await db
+    .select({
+      id: salesReturns.id,
+      returnNumber: salesReturns.returnNumber,
+      creditAmount: salesReturns.creditAmount,
+      returnDate: salesReturns.returnDate,
+      invoiceNumber: sales.invoiceNumber,
+      customerName: sales.customerName,
+      customerMobile: sales.customerMobile
+    })
+    .from(salesReturns)
+    .leftJoin(sales, eq(salesReturns.saleId, sales.id))
+    .where(
+      and(
+        eq(salesReturns.userId, userId),
+        eq(salesReturns.returnType, "store_credit"),
+        eq(salesReturns.creditUsed, false)
+      )
+    )
+    .orderBy(desc(salesReturns.createdAt));
+
+  return c.json({ data: rows }, HttpStatusCodes.OK);
+};
+
+export const redeemStoreCredit: Handler = async (c) => {
+  await ensureReturnsTables();
+  const userId = getUserId(c);
+  const id = Number(c.req.param("id"));
+  const body = await c.req.json();
+
+  const [existing] = await db
+    .select()
+    .from(salesReturns)
+    .where(
+      and(
+        eq(salesReturns.id, id),
+        eq(salesReturns.userId, userId),
+        eq(salesReturns.returnType, "store_credit")
+      )
+    );
+
+  if (!existing) {
+    return c.json({ message: "স্টোর ক্রেডিট পাওয়া যায়নি" }, HttpStatusCodes.NOT_FOUND);
+  }
+  if (existing.creditUsed) {
+    return c.json({ message: "এই স্টোর ক্রেডিট ইতিমধ্যেই ব্যবহৃত হয়েছে" }, HttpStatusCodes.BAD_REQUEST);
+  }
+
+  const [updated] = await db
+    .update(salesReturns)
+    .set({
+      creditUsed: true,
+      creditUsedSaleId: Number(body.saleId),
+      updatedAt: new Date()
+    })
+    .where(eq(salesReturns.id, id))
+    .returning();
+
+  return c.json({ message: "স্টোর ক্রেডিট সফলভাবে প্রয়োগ হয়েছে", data: updated }, HttpStatusCodes.OK);
 };

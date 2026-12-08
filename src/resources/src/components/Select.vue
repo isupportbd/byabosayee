@@ -585,7 +585,7 @@ const parentClass = computed(() => {
       background: transparent;
     }
 
-    .vs__search {
+    &:has(.vs__selected) .vs__search {
       position: absolute;
       top: 0;
       left: 0;

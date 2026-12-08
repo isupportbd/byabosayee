@@ -523,6 +523,18 @@
                 </div>
               </div>
 
+              <!-- রিটার্ন সমন্বয় (যদি স্টোর ক্রেডিট প্রয়োগ করা থাকে) -->
+              <div v-if="appliedCreditAmount > 0" class="d-flex justify-content-between align-items-center mb-2 small">
+                <span class="text-success fw-semibold text-nowrap">রিটার্ন সমন্বয়:</span>
+                <div style="width: 120px;">
+                  <input
+                    type="text"
+                    :value="`- ${appliedCreditAmount.toFixed(2)}`"
+                    readonly
+                    class="form-control pos-calc-input text-end fw-semibold text-success" />
+                </div>
+              </div>
+
               <!-- সর্বমোট প্রদেয় বিল (উপরে ও নিচে সুষম গ্যাপ ও স্পষ্ট বর্ডার লাইন) -->
               <div class="d-flex justify-content-between align-items-center border-top border-bottom my-2 py-2">
                 <span class="fs-6 fw-bold text-nowrap">সর্বমোট প্রদেয়:</span>
@@ -618,6 +630,32 @@
                   placeholder="ট্রানজেকশন আইডি (TrxID / স্লিপ নং)..."
                   topclass="mb-0" />
               </div>
+            </div>
+
+            <!-- রিটার্ন ক্রেডিট / এক্সচেঞ্জ ভাউচার (যদি অব্যবহৃত ক্রেডিট থাকে) -->
+            <div v-if="unusedCredits.length > 0" class="mb-2 p-2 border border-success rounded bg-success-subtle bg-opacity-10">
+              <label class="form-label small fw-bold text-success mb-1 d-flex justify-content-between">
+                <span><i class="bi bi-ticket-perforated me-1"></i>রিটার্ন ক্রেডিট / ভাউচার প্রয়োগ</span>
+                <button
+                  v-if="selectedCreditId"
+                  type="button"
+                  class="btn btn-link btn-xs p-0 text-danger text-decoration-none"
+                  @click="clearAppliedCredit">
+                  সরান
+                </button>
+              </label>
+              <Select
+                v-model="selectedCreditId"
+                :options="unusedCreditOptions"
+                value-key="id"
+                label="displayLabel"
+                size="sm"
+                :searchable="true"
+                :clearable="true"
+                parentclass="mb-0"
+                placeholder="ভাউচার কোড, নাম বা মোবাইল দিয়ে খুঁজুন..."
+                no-options-text="কোনো ক্রেডিট পাওয়া যায়নি"
+                @change="onCreditSelectChange" />
             </div>
 
             <!-- নোট বা মন্তব্য -->
@@ -1153,6 +1191,45 @@ const completedSalesList = computed(() => {
 });
 const companyInfo = ref<any>(null);
 const returnPolicyTerms = ref<string>("");
+const unusedCredits = ref<any[]>([]);
+const selectedCreditId = ref<number | null>(null);
+
+const unusedCreditOptions = computed(() =>
+  unusedCredits.value.map((cr) => ({
+    ...cr,
+    displayLabel: `${cr.returnNumber} — ${cr.customerName || "কাস্টমার"}${cr.customerMobile ? ` (${cr.customerMobile})` : ""} — ৳${cr.creditAmount}`
+  }))
+);
+
+function onCreditSelectChange(val: any) {
+  if (!val) {
+    clearAppliedCredit();
+  } else {
+    applySelectedCredit();
+  }
+}
+
+const appliedCreditAmount = computed(() => {
+  if (!selectedCreditId.value) return 0;
+  const cr = unusedCredits.value.find((c) => Number(c.id) === Number(selectedCreditId.value));
+  return cr ? Math.max(0, Number(cr.creditAmount) || 0) : 0;
+});
+
+function applySelectedCredit() {
+  const cr = unusedCredits.value.find((c) => Number(c.id) === Number(selectedCreditId.value));
+  if (!cr) return;
+  if (!form.notes || form.notes.startsWith("রিটার্ন সমন্বয়:")) {
+    form.notes = `রিটার্ন সমন্বয়: ${cr.returnNumber} (৳${cr.creditAmount})`;
+  }
+  showToast(`রিটার্ন সমন্বয় ${cr.returnNumber} (৳${cr.creditAmount}) বিলে প্রয়োগ করা হয়েছে`, "success");
+}
+
+function clearAppliedCredit() {
+  selectedCreditId.value = null;
+  if (form.notes && form.notes.startsWith("রিটার্ন সমন্বয়:")) {
+    form.notes = "";
+  }
+}
 
 // Scanner & Product Selection
 const barcodeInputRef = ref<HTMLInputElement | null>(null);
@@ -2176,7 +2253,7 @@ const summary = computed(() => {
   }
   invoiceDiscount = Math.min(totalItemPrice, invoiceDiscount);
 
-  const netPayable = Math.max(0, totalItemPrice - invoiceDiscount);
+  const netPayable = Math.max(0, totalItemPrice - invoiceDiscount - appliedCreditAmount.value);
 
   return {
     subtotal,
@@ -2303,6 +2380,10 @@ async function submitSale(printAfterSubmit: boolean) {
       if (isDraft) {
         showToast("বিক্রয় চালান ড্রাফট হিসেবে সংরক্ষিত হয়েছে!", "info");
       } else {
+        if (selectedCreditId.value && created?.id) {
+          await axios.post(`/api/returns/credits/${selectedCreditId.value}/redeem`, { saleId: created.id }).catch(() => {});
+          selectedCreditId.value = null;
+        }
         showToast("পণ্য বিক্রয় সফলভাবে সম্পন্ন হয়েছে!", "success");
       }
     }
@@ -2656,6 +2737,14 @@ async function loadAllData() {
     axios.get("/api/returns/policy").then((pRes) => {
       if (pRes.data?.data?.memoTerms) {
         returnPolicyTerms.value = pRes.data.data.memoTerms;
+      }
+    }).catch(() => {});
+    axios.get("/api/returns/credits").then((cRes) => {
+      unusedCredits.value = cRes.data?.data || [];
+      const qCreditId = Number(route.query.creditId);
+      if (qCreditId && unusedCredits.value.some((c) => Number(c.id) === qCreditId)) {
+        selectedCreditId.value = qCreditId;
+        applySelectedCredit();
       }
     }).catch(() => {});
 

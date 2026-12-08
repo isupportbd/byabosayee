@@ -504,6 +504,27 @@ export async function syncInventoryStockAndItems(userId: number, force = false) 
           JOIN "sales" s ON s.id = si.sale_id
           WHERE si.item_id = i.id AND s.status != 'draft'
         ), 0)
+        +
+        COALESCE((
+          SELECT SUM(sri.quantity)::int
+          FROM "sales_return_items" sri
+          JOIN "sales_returns" sr ON sr.id = sri.sales_return_id
+          WHERE sri.item_id = i.id AND sri.condition = 'good' AND sr.user_id = ${userId}
+        ), 0)
+        -
+        COALESCE((
+          SELECT SUM(srei.quantity)::int
+          FROM "sales_return_exchange_items" srei
+          JOIN "sales_returns" sr ON sr.id = srei.sales_return_id
+          WHERE srei.item_id = i.id AND sr.user_id = ${userId}
+        ), 0)
+        -
+        COALESCE((
+          SELECT SUM(pri.quantity)::int
+          FROM "purchase_return_items" pri
+          JOIN "purchase_returns" pr ON pr.id = pri.purchase_return_id
+          WHERE pri.item_id = i.id AND pr.user_id = ${userId}
+        ), 0)
       )
       WHERE i.user_id = ${userId};
 

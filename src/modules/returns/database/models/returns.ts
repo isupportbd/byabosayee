@@ -29,6 +29,9 @@ export const salesReturns = pgTable("sales_returns", {
   refundAmount: numeric("refund_amount", { precision: 12, scale: 2 }).default("0").notNull(), // Cash Out to customer
   paidAmount: numeric("paid_amount", { precision: 12, scale: 2 }).default("0").notNull(), // Cash In from customer (exchange upgrade)
   dueAdjustedAmount: numeric("due_adjusted_amount", { precision: 12, scale: 2 }).default("0").notNull(), // Amount deducted from sale.dueAmount
+  creditAmount: numeric("credit_amount", { precision: 12, scale: 2 }).default("0").notNull(), // Store credit voucher amount
+  creditUsed: boolean("credit_used").default(false).notNull(),
+  creditUsedSaleId: integer("credit_used_sale_id").references(() => sales.id, { onDelete: "set null" }),
   paymentMethod: varchar("payment_method", { length: 50 }).default("cash"),
   reason: varchar("reason", { length: 255 }),
   notes: text("notes"),

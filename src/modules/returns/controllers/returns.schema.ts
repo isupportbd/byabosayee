@@ -28,7 +28,7 @@ export const ExchangeItemInputSchema = z.object({
 
 export const CreateSalesReturnSchema = z.object({
   saleId: z.number().int().positive(),
-  returnType: z.enum(["cash_refund", "due_adjustment", "exchange"]),
+  returnType: z.enum(["store_credit", "cash_refund", "due_adjustment", "exchange"]),
   returnDate: z.string().min(1).optional(),
   paymentMethod: z.string().optional().default("cash"),
   reason: z.string().max(255).optional().nullable(),
@@ -37,6 +37,10 @@ export const CreateSalesReturnSchema = z.object({
   refundAmount: z.number().nonnegative().optional(),
   items: z.array(SalesReturnItemInputSchema).min(1, "অন্তত একটি ফেরত পণ্য নির্বাচন করুন"),
   exchangeItems: z.array(ExchangeItemInputSchema).optional().default([])
+});
+
+export const RedeemCreditSchema = z.object({
+  saleId: z.number().int().positive()
 });
 
 export const PurchaseReturnItemInputSchema = z.object({
