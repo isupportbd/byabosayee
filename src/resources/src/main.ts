@@ -23,4 +23,16 @@ app.use(head);
 app.use(DialogPlugin);
 app.use(GumPlugin);
 app.use(PulsePlugin);
+// Prevent mouse wheel scroll from accidentally incrementing/decrementing any number input
+document.addEventListener(
+  "wheel",
+  () => {
+    const el = document.activeElement as HTMLInputElement | null;
+    if (el && el.tagName === "INPUT" && el.type === "number") {
+      el.blur();
+    }
+  },
+  { passive: true }
+);
+
 app.mount("#app");
