@@ -833,7 +833,6 @@
                 <th style="width: 45px;" class="text-center">#</th>
                 <th style="width: 170px;" class="text-start">ইনভয়েস ও তারিখ</th>
                 <th style="min-width: 250px;" class="text-start">গ্রাহক</th>
-                <th style="width: 130px;" class="text-center">ক্যাশিয়ার</th>
                 <th style="width: 110px;" class="text-center">পরিমাণ ও পণ্য</th>
                 <th style="width: 130px;" class="text-end">মোট বিল (৳)</th>
                 <th style="width: 120px;" class="text-end">পরিশোধ (৳)</th>
@@ -858,11 +857,6 @@
                   <div v-if="sale.customerMobile" class="text-muted font-monospace mt-0.5" style="font-size: 0.76rem;">
                     <i class="bi bi-telephone me-1"></i>{{ sale.customerMobile }}
                   </div>
-                </td>
-                <td class="text-center">
-                  <span class="badge bg-light text-dark border">
-                    {{ sale.cashierName || '-' }}
-                  </span>
                 </td>
                 <td class="text-center text-nowrap">
                   <div class="fw-bold text-dark font-monospace fs-6">{{ getSaleTotalQty(sale) }} পিস</div>
