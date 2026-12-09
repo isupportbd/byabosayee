@@ -201,4 +201,20 @@ router.beforeEach(async (to) => {
   return true;
 });
 
+router.onError((error, to) => {
+  const message = error instanceof Error ? error.message : String(error || "");
+  if (
+    message.includes("Failed to fetch dynamically imported module") ||
+    message.includes("Importing a module script failed") ||
+    message.includes("Loading chunk") ||
+    message.includes("ChunkLoadError")
+  ) {
+    const reloadKey = `chunk_reload_${to.fullPath}`;
+    if (!sessionStorage.getItem(reloadKey)) {
+      sessionStorage.setItem(reloadKey, "1");
+      window.location.assign(to.fullPath);
+    }
+  }
+});
+
 export default router;
