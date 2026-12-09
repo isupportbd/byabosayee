@@ -2,14 +2,6 @@ FROM node:24-bookworm-slim AS builder
 
 WORKDIR /app
 
-# Install build tools if native dependencies exist
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    python3 \
-    make \
-    g++ \
-    && rm -rf /var/lib/apt/lists/*
-
 # Install dependencies
 COPY package.json package-lock.json* ./
 RUN npm ci --legacy-peer-deps || npm install --legacy-peer-deps
