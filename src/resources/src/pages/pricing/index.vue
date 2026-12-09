@@ -300,7 +300,6 @@
                 <th style="width: 50px;" class="text-center">#</th>
                 <th style="width: 160px;" class="text-start">বার কোড</th>
                 <th style="min-width: 220px;" class="text-start">পণ্যের নাম</th>
-                <th style="width: 120px;" class="text-center">ব্র্যান্ড</th>
                 <th style="width: 90px;" class="text-center">সাইজ</th>
                 <th style="width: 140px;" class="text-end">প্রকৃত ক্রয়দর (৳)</th>
                 <th style="width: 140px;" class="text-end">বিক্রয় মূল্য (৳)</th>
@@ -323,11 +322,6 @@
                 </td>
                 <td class="text-start">
                   <span class="fw-semibold text-dark">{{ cleanItemName(row.name) }}</span>
-                </td>
-                <td class="text-center">
-                  <span class="badge bg-light text-dark border fw-medium">
-                    {{ row.brand?.name || '-' }}
-                  </span>
                 </td>
                 <td class="text-center">
                   <span>{{ row.size?.name || '-' }}</span>
@@ -380,7 +374,7 @@
 
       <!-- পেজিনেশন কম্পোনেন্ট (Framework Standard Pagination Component) -->
       <div v-if="filteredPricingRecords.length > 0" class="card-footer bg-transparent border-top py-2 px-3">
-        <Pagination :data="paginationData" variant="secondary" :hide-details="true" @change="(p) => currentPage = p" />
+        <Pagination :data="paginationData" variant="secondary" @change="(p) => currentPage = p" />
       </div>
     </div>
   </div>
