@@ -2362,7 +2362,17 @@ function editItem(index: number) {
   const it = form.items[index];
   if (!it) return;
   editingIndex.value = index;
-  currentItem.itemId = it.itemId;
+  const targetCleanName = cleanItemName(it.name).toLowerCase();
+  const directMatch = itemsList.value.find((x: any) => Number(x.id) === Number(it.itemId));
+  const resolvedItem =
+    directMatch && cleanItemName(directMatch.name).toLowerCase() === targetCleanName
+      ? directMatch
+      : itemsList.value.find(
+          (x: any) =>
+            cleanItemName(x.name).toLowerCase() === targetCleanName &&
+            (!it.sizeId || Number(x.sizeId) === Number(it.sizeId))
+        ) || directMatch;
+  currentItem.itemId = resolvedItem ? resolvedItem.id : it.itemId;
   currentItem.categoryId = it.categoryId;
   currentItem.subCategoryId = it.subCategoryId;
   currentItem.brandId = it.brandId;
