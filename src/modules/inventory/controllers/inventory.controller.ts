@@ -461,10 +461,23 @@ export async function syncInventoryStockAndItems(userId: number, force = false) 
         pi.color_id,
         pi.id DESC;
 
-      -- Step 0b: Auto-assign item code (PRD-<id>) for any items where code is null or empty
-      UPDATE "items"
-      SET "code" = 'PRD-' || "id"
-      WHERE "user_id" = ${userId} AND ("code" IS NULL OR "code" = '');
+      -- Step 0b: Auto-assign sequential item code (PRD-<n>) for any items where code is null or empty
+      WITH max_existing AS (
+        SELECT COALESCE(MAX(
+          CASE WHEN "code" ~* '^PRD-[0-9]+$' THEN SUBSTRING("code" FROM 5)::int ELSE 0 END
+        ), 0) AS max_num
+        FROM "items"
+        WHERE "user_id" = ${userId}
+      ),
+      missing AS (
+        SELECT "id", ROW_NUMBER() OVER (ORDER BY "id" ASC) AS rn
+        FROM "items"
+        WHERE "user_id" = ${userId} AND ("code" IS NULL OR "code" = '')
+      )
+      UPDATE "items" i
+      SET "code" = 'PRD-' || (m.max_num + ms.rn)
+      FROM max_existing m, missing ms
+      WHERE i."id" = ms."id";
 
       -- Upgrade to Method 2 barcode (VariantHex(4)-YearDigit(1)MonthHex(1)Batch(1))
       UPDATE "items"
@@ -2073,7 +2086,14 @@ export const createPurchase: Handler = async (c: any) => {
         itemId = newItem.id;
         const hexItem = Number(newItem.id).toString(16).toUpperCase().padStart(4, "0");
         code = `${hexItem}-${yearDigit}${monthHex}1`;
-        await db.update(items).set({ code: `PRD-${newItem.id}`, barcode: code }).where(eq(items.id, newItem.id));
+        const maxCodeRes = await db.execute(sql`
+          SELECT COALESCE(MAX(
+            CASE WHEN "code" ~* '^PRD-[0-9]+$' THEN SUBSTRING("code" FROM 5)::int ELSE 0 END
+          ), 0)::int AS max_num
+          FROM "items" WHERE "user_id" = ${userId}
+        `);
+        const nextPrdNum = Number(((maxCodeRes as any).rows || maxCodeRes)[0]?.max_num || 0) + 1;
+        await db.update(items).set({ code: `PRD-${nextPrdNum}`, barcode: code }).where(eq(items.id, newItem.id));
       }
 
       // Insert purchase item record with all 21 audit/accounting fields
@@ -2369,7 +2389,14 @@ export const updatePurchase: Handler = async (c: any) => {
         itemId = newItem.id;
         const hexItem = Number(newItem.id).toString(16).toUpperCase().padStart(4, "0");
         code = `${hexItem}-${yearDigit}${monthHex}1`;
-        await db.update(items).set({ code: `PRD-${newItem.id}`, barcode: code }).where(eq(items.id, newItem.id));
+        const maxCodeRes = await db.execute(sql`
+          SELECT COALESCE(MAX(
+            CASE WHEN "code" ~* '^PRD-[0-9]+$' THEN SUBSTRING("code" FROM 5)::int ELSE 0 END
+          ), 0)::int AS max_num
+          FROM "items" WHERE "user_id" = ${userId}
+        `);
+        const nextPrdNum = Number(((maxCodeRes as any).rows || maxCodeRes)[0]?.max_num || 0) + 1;
+        await db.update(items).set({ code: `PRD-${nextPrdNum}`, barcode: code }).where(eq(items.id, newItem.id));
       }
 
       const [pItem] = await db
