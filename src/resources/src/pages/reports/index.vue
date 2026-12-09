@@ -136,7 +136,7 @@
     </div>
 
     <!-- Navigation Pills / Tabs (Standard Flat Layout) -->
-    <ul class="nav nav-pills report-nav-pills gap-1.5 mb-3 flex-nowrap overflow-auto py-1" role="tablist">
+    <ul class="nav nav-pills report-nav-pills gap-2 mb-3 flex-nowrap overflow-auto py-1" role="tablist">
       <li class="nav-item" role="presentation">
         <button
           type="button"
@@ -384,18 +384,26 @@ onBeforeUnmount(() => {
   transition: transform 0.2s ease;
 }
 .report-nav-pills .nav-link {
-  color: var(--bs-secondary-color, #4b5563);
-  background-color: rgba(0, 0, 0, 0.04);
+  color: #334155;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
+  padding: 0.42rem 0.85rem !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   transition: all 0.2s ease-in-out;
 }
 .report-nav-pills .nav-link:hover {
-  background-color: rgba(0, 0, 0, 0.08);
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
 }
 .report-nav-pills .nav-link.active {
   background-color: #0d6efd;
+  border-color: #0d6efd;
   color: #ffffff !important;
-  box-shadow: 0 2px 4px rgba(13, 110, 253, 0.25);
+  box-shadow: 0 3px 8px rgba(13, 110, 253, 0.25);
 }
 
 /* Dark Mode Overrides for Reports */
@@ -417,8 +425,14 @@ onBeforeUnmount(() => {
 
 :global([data-bs-theme="dark"]) .report-nav-pills .nav-link,
 :global(.theme-dark) .report-nav-pills .nav-link {
-  background-color: #24252a !important;
-  color: #9aa0a6 !important;
+  background-color: #1e2028 !important;
+  border-color: #333745 !important;
+  color: #cbd5e1 !important;
+}
+:global([data-bs-theme="dark"]) .report-nav-pills .nav-link:hover,
+:global(.theme-dark) .report-nav-pills .nav-link:hover {
+  background-color: #272a36 !important;
+  color: #f8fafc !important;
 }
 
 :global([data-bs-theme="dark"]) .report-nav-pills .nav-link.active,
