@@ -206,9 +206,6 @@
                     <span class="badge bg-light text-dark border font-monospace px-1.5 py-0.5" style="font-size: 11px;">
                       {{ item.code || '-' }}
                     </span>
-                    <small v-if="item.productType?.name" class="text-muted">
-                      ({{ item.productType.name }})
-                    </small>
                   </div>
                 </td>
 
@@ -310,11 +307,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, onUnmounted } from "vue";
 import { useHead } from "@vueuse/head";
 import axios from "axios";
 import Pagination from "@/components/datatable/Pagination.vue";
 import { matchProductSearch } from "@/helpers/product-search";
+import { onCatalogUpdated } from "@/helpers/catalog-sync";
 
 useHead({ title: "স্টক বিবরণ" });
 
@@ -507,10 +505,22 @@ async function fetchBrands() {
   }
 }
 
+let cleanupCatalogSync: (() => void) | null = null;
+
 onMounted(() => {
   fetchItems();
   fetchCategories();
   fetchBrands();
+  cleanupCatalogSync = onCatalogUpdated(() => {
+    fetchItems();
+  });
+});
+
+onUnmounted(() => {
+  if (cleanupCatalogSync) {
+    cleanupCatalogSync();
+    cleanupCatalogSync = null;
+  }
 });
 </script>
 
