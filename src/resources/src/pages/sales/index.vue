@@ -250,8 +250,8 @@
                     <div class="d-flex flex-column w-100 py-1" style="white-space: normal; line-height: 1.35;">
                       <!-- উপরের রো: সম্পূর্ণ আলাদাভাবে শুধু পণ্যের নাম -->
                       <div class="d-flex align-items-center w-100 mb-1" style="white-space: normal; word-break: break-word;">
-                        <span class="text-primary me-2 flex-shrink-0" style="font-size: 0.75rem;">●</span>
-                        <span class="fw-semibold text-dark">{{ option.cleanName || cleanItemName(option.name) }}</span>
+                        <span class="text-success me-2 flex-shrink-0" style="font-size: 0.75rem;">●</span>
+                        <span class="fw-semibold pos-opt-title">{{ option.cleanName || cleanItemName(option.name) }}</span>
                       </div>
 
                       <!-- নিচের রো: সুন্দর দূরত্বসহ কালার, সাইজ ও স্টক -->
@@ -269,7 +269,7 @@
                           <span v-if="!option.hasSellingPrice" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-semibold px-2 py-0.5 me-2 text-nowrap" style="font-size: 0.70rem;">
                             <i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>মূল্য নির্ধারণ বাকি
                           </span>
-                          <span class="badge bg-primary-subtle text-primary fw-bold text-nowrap px-2 py-0.5" style="font-size: 0.75rem;">
+                          <span class="badge bg-success-subtle text-success fw-bold text-nowrap px-2 py-0.5" style="font-size: 0.75rem;">
                             ({{ option.stockQtyBn || toBengaliNumber(option.stockQuantity ?? 0) }})
                           </span>
                         </div>
@@ -2575,7 +2575,19 @@ function printReceipt() {
               box-shadow: none !important;
             }
           }
-        </style>
+        .pos-opt-title {
+  color: var(--bs-body-color);
+}
+.pos-product-select :deep(.vs__dropdown-option--highlight) {
+  background-color: rgba(25, 135, 84, 0.12) !important;
+  color: var(--bs-body-color) !important;
+}
+:global([data-bs-theme="dark"]) .pos-product-select :deep(.vs__dropdown-option--highlight),
+:global(.theme-dark) .pos-product-select :deep(.vs__dropdown-option--highlight) {
+  background-color: rgba(34, 197, 94, 0.16) !important;
+  color: #f8fafc !important;
+}
+</style>
       </head>
       <body>
         <div class="actual-pos-paper">
@@ -2972,4 +2984,16 @@ onMounted(() => {
   cursor: not-allowed !important;
 }
 
+.pos-opt-title {
+  color: var(--bs-body-color);
+}
+.pos-product-select :deep(.vs__dropdown-option--highlight) {
+  background-color: rgba(25, 135, 84, 0.12) !important;
+  color: var(--bs-body-color) !important;
+}
+:global([data-bs-theme="dark"]) .pos-product-select :deep(.vs__dropdown-option--highlight),
+:global(.theme-dark) .pos-product-select :deep(.vs__dropdown-option--highlight) {
+  background-color: rgba(34, 197, 94, 0.16) !important;
+  color: #f8fafc !important;
+}
 </style>
