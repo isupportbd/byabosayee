@@ -388,7 +388,7 @@
                         <span v-if="item.currentStock <= 0" class="badge bg-danger-subtle text-danger border border-danger-subtle">
                           স্টক শূন্য
                         </span>
-                        <span v-else class="badge bg-warning-subtle text-dark border border-warning-subtle">
+                        <span v-else class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
                           স্টক বাড়ান
                         </span>
                         <button
