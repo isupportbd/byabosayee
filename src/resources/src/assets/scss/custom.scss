@@ -1910,6 +1910,29 @@ input[type="number"] {
     color: #fee2e2 !important;
   }
 
+  .table-primary,
+  .table-primary > th,
+  .table-primary > td,
+  .table-active,
+  .table-active > th,
+  .table-active > td {
+    --bs-table-bg: rgba(59, 130, 246, 0.16) !important;
+    --bs-table-hover-bg: rgba(59, 130, 246, 0.22) !important;
+    background-color: rgba(59, 130, 246, 0.16) !important;
+    color: #e2e8f0 !important;
+  }
+
+  .table-light,
+  .table-light > th,
+  .table-light > td,
+  .table-secondary,
+  .table-secondary > th,
+  .table-secondary > td {
+    --bs-table-bg: #1e2028 !important;
+    background-color: #1e2028 !important;
+    color: #e2e8f0 !important;
+  }
+
   .badge.bg-warning {
     color: #1e293b !important;
   }
