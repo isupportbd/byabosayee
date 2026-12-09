@@ -709,8 +709,8 @@ const parentClass = computed(() => {
   }
 
   .vs__dropdown-option--highlight {
-    background-color: #0d6efd;
-    color: #ffffff;
+    background-color: var(--bs-tertiary-bg, rgba(15, 23, 42, 0.08));
+    color: var(--bs-body-color, #212529);
   }
 
   .vs__dropdown-option--selected {
