@@ -1869,3 +1869,70 @@ input[type="number"] {
   -moz-appearance: textfield;
   appearance: textfield;
 }
+
+/* Global Dark Mode Contrast Fixes (Tables, Highlight Rows, Badges, Light Surfaces) */
+[data-bs-theme="dark"],
+.theme-dark {
+  .table-warning,
+  .table-warning > th,
+  .table-warning > td,
+  .table-warning-subtle,
+  .table-warning-subtle > th,
+  .table-warning-subtle > td {
+    --bs-table-bg: rgba(245, 158, 11, 0.18) !important;
+    --bs-table-striped-bg: rgba(245, 158, 11, 0.22) !important;
+    --bs-table-hover-bg: rgba(245, 158, 11, 0.25) !important;
+    background-color: rgba(245, 158, 11, 0.18) !important;
+    color: #fef3c7 !important;
+  }
+
+  .table-info,
+  .table-info > th,
+  .table-info > td {
+    --bs-table-bg: rgba(14, 165, 233, 0.16) !important;
+    background-color: rgba(14, 165, 233, 0.16) !important;
+    color: #e0f2fe !important;
+  }
+
+  .table-success,
+  .table-success > th,
+  .table-success > td {
+    --bs-table-bg: rgba(34, 197, 94, 0.16) !important;
+    background-color: rgba(34, 197, 94, 0.16) !important;
+    color: #dcfce7 !important;
+  }
+
+  .table-danger,
+  .table-danger > th,
+  .table-danger > td {
+    --bs-table-bg: rgba(239, 68, 68, 0.16) !important;
+    background-color: rgba(239, 68, 68, 0.16) !important;
+    color: #fee2e2 !important;
+  }
+
+  .badge.bg-warning {
+    color: #1e293b !important;
+  }
+
+  .badge.bg-light {
+    background-color: #2b2f3c !important;
+    color: #e2e8f0 !important;
+    border-color: #3f4556 !important;
+  }
+
+  .card .bg-light,
+  .modal .bg-light {
+    background-color: #1e2028 !important;
+    color: #e2e8f0 !important;
+  }
+
+  .card .bg-white:not(.barcode-preview-container):not(#thermal-receipt),
+  .modal .bg-white:not(.barcode-preview-container):not(#thermal-receipt) {
+    background-color: #1a1c23 !important;
+    color: #e2e8f0 !important;
+  }
+
+  .text-dark:not(.badge.bg-warning):not(#thermal-receipt *):not(.barcode-preview-container *) {
+    color: #e2e8f0 !important;
+  }
+}
