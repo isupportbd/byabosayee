@@ -148,46 +148,7 @@ export async function ensureInventoryTables() {
       ) pi
       WHERE i.id = pi.item_id AND pi.code IS NOT NULL AND pi.code != '';
 
-      -- Step 0: Ensure every distinct (base_name, size_id, color_id) in purchase_items has a corresponding item in items table
-      INSERT INTO "items" (
-        "user_id", "name", "category_id", "sub_category_id", "brand_id", 
-        "size_id", "color_id", "unit_id", "barcode", "purchase_price", 
-        "selling_price", "stock_quantity", "is_active", "created_at", "updated_at"
-      )
-      SELECT DISTINCT ON (
-        TRIM(LOWER(REGEXP_REPLACE(pi.name, '_DGN\\d+.*', '', 'i'))), 
-        pi.size_id, 
-        pi.color_id
-      )
-        p.user_id,
-        pi.name,
-        pi.category_id,
-        pi.sub_category_id,
-        pi.brand_id,
-        pi.size_id,
-        pi.color_id,
-        pi.unit_id,
-        COALESCE(NULLIF(pi.code, ''), LPAD(to_hex(COALESCE(pi.item_id, pi.id)), 4, '0') || '-' || RIGHT(to_char(NOW(), 'YYYY'), 1) || UPPER(to_hex(EXTRACT(MONTH FROM NOW())::int)) || '1'),
-        pi.unit_cost,
-        '0.00',
-        0,
-        true,
-        NOW(),
-        NOW()
-      FROM "purchase_items" pi
-      JOIN "purchases" p ON p.id = pi.purchase_id
-      WHERE NOT EXISTS (
-        SELECT 1 FROM "items" i
-        WHERE i.user_id = p.user_id
-          AND TRIM(LOWER(REGEXP_REPLACE(i.name, '_DGN\\d+.*', '', 'i'))) = TRIM(LOWER(REGEXP_REPLACE(pi.name, '_DGN\\d+.*', '', 'i')))
-          AND i.size_id IS NOT DISTINCT FROM pi.size_id
-          AND i.color_id IS NOT DISTINCT FROM pi.color_id
-      )
-      ORDER BY 
-        TRIM(LOWER(REGEXP_REPLACE(pi.name, '_DGN\\d+.*', '', 'i'))), 
-        pi.size_id, 
-        pi.color_id,
-        pi.id DESC;
+      -- Step 0: Never auto-insert duplicate color variants into items table from purchases.
 
       -- Step 0b: Auto-generate standard PRD code for any items where code is null or empty
       UPDATE "items"
@@ -419,47 +380,7 @@ export async function syncInventoryStockAndItems(userId: number, force = false) 
 
   try {
     await executeRawSql(`
-      -- Step 0: Ensure every distinct (base_name, size_id, color_id) in purchase_items has a corresponding item in items table
-      INSERT INTO "items" (
-        "user_id", "name", "category_id", "sub_category_id", "brand_id", 
-        "size_id", "color_id", "unit_id", "barcode", "purchase_price", 
-        "selling_price", "stock_quantity", "is_active", "created_at", "updated_at"
-      )
-      SELECT DISTINCT ON (
-        TRIM(LOWER(REGEXP_REPLACE(pi.name, '_DGN\\d+.*', '', 'i'))), 
-        pi.size_id, 
-        pi.color_id
-      )
-        p.user_id,
-        pi.name,
-        pi.category_id,
-        pi.sub_category_id,
-        pi.brand_id,
-        pi.size_id,
-        pi.color_id,
-        pi.unit_id,
-        COALESCE(NULLIF(pi.code, ''), LPAD(to_hex(COALESCE(pi.item_id, 0)), 4, '0') || '-' || RIGHT(to_char(NOW(), 'YYYY'), 1) || UPPER(to_hex(EXTRACT(MONTH FROM NOW())::int)) || '1'),
-        pi.unit_cost,
-        '0.00',
-        0,
-        true,
-        NOW(),
-        NOW()
-      FROM "purchase_items" pi
-      JOIN "purchases" p ON p.id = pi.purchase_id
-      WHERE p.user_id = ${userId}
-        AND NOT EXISTS (
-          SELECT 1 FROM "items" i
-          WHERE i.user_id = ${userId}
-            AND TRIM(LOWER(REGEXP_REPLACE(i.name, '_DGN\\d+.*', '', 'i'))) = TRIM(LOWER(REGEXP_REPLACE(pi.name, '_DGN\\d+.*', '', 'i')))
-            AND i.size_id IS NOT DISTINCT FROM pi.size_id
-            AND i.color_id IS NOT DISTINCT FROM pi.color_id
-        )
-      ORDER BY 
-        TRIM(LOWER(REGEXP_REPLACE(pi.name, '_DGN\\d+.*', '', 'i'))), 
-        pi.size_id, 
-        pi.color_id,
-        pi.id DESC;
+      -- Step 0: Never auto-insert duplicate color variants into items table from purchases.
 
       -- Step 0b: Auto-assign sequential item code (PRD-<n>) for any items where code is null or empty
       WITH max_existing AS (
@@ -2032,12 +1953,20 @@ export const createPurchase: Handler = async (c: any) => {
       }
 
       if (!matchedItem) {
-        const userItems = await db.select().from(items).where(and(
-          eq(items.userId, userId),
-          sizeId ? eq(items.sizeId, sizeId) : isNull(items.sizeId),
-          colorId ? eq(items.colorId, colorId) : isNull(items.colorId)
-        ));
-        matchedItem = userItems.find((ui) => (ui.name || "").replace(/_DGN\d+.*$/i, "").trim().toLowerCase() === cleanBaseName);
+        // Match by explicit itemId first, or by (userId, sizeId, cleanBaseName) without splitting by colorId
+        if (itemId) {
+          const [directItem] = await db.select().from(items).where(and(eq(items.id, itemId), eq(items.userId, userId)));
+          if (directItem) {
+            matchedItem = directItem;
+          }
+        }
+        if (!matchedItem) {
+          const userItems = await db.select().from(items).where(and(
+            eq(items.userId, userId),
+            sizeId ? eq(items.sizeId, sizeId) : isNull(items.sizeId)
+          ));
+          matchedItem = userItems.find((ui) => (ui.name || "").replace(/_DGN\d+.*$/i, "").trim().toLowerCase() === cleanBaseName);
+        }
       }
 
       if (matchedItem) {
