@@ -2324,6 +2324,21 @@ function addItemToList() {
     unitPriceExclVat: p.unitExclVat
   };
 
+  const duplicateIdx = form.items.findIndex((existing, idx) => {
+    if (editingIndex.value !== null && idx === editingIndex.value) return false;
+    const sameItem =
+      (existing.itemId && rowData.itemId && Number(existing.itemId) === Number(rowData.itemId)) ||
+      cleanItemName(existing.name).toLowerCase() === rowData.name.toLowerCase();
+    const sameSize = String(existing.sizeId || "") === String(rowData.sizeId || "");
+    const sameColor = String(existing.colorId || "") === String(rowData.colorId || "");
+    return sameItem && sameSize && sameColor;
+  });
+
+  if (duplicateIdx !== -1) {
+    showToast("এই পণ্য, সাইজ ও কালার ইতিমধ্যে তালিকায় আছে! অনুগ্রহ করে সেটি এডিট করুন।", "warning");
+    return;
+  }
+
   if (editingIndex.value !== null && editingIndex.value >= 0) {
     form.items[editingIndex.value] = rowData;
     showToast("পণ্য সফলভাবে আপডেট করা হয়েছে", "success");

@@ -2081,6 +2081,7 @@ export const createPurchase: Handler = async (c: any) => {
     }
 
     await syncInventoryStockAndItems(userId, true);
+    broadcast("catalog.updated", { entity: "item", userId }, { all: true, rooms: ["catalog"] });
 
     return c.json(
       {
@@ -2383,6 +2384,7 @@ export const updatePurchase: Handler = async (c: any) => {
     }
 
     await syncInventoryStockAndItems(userId, true);
+    broadcast("catalog.updated", { entity: "item", userId }, { all: true, rooms: ["catalog"] });
 
     return c.json(
       {
@@ -2439,6 +2441,7 @@ export const deletePurchase: Handler = async (c: any) => {
     // Delete purchase items & purchase
     await db.delete(purchaseItems).where(eq(purchaseItems.purchaseId, purchaseId));
     await db.delete(purchases).where(eq(purchases.id, purchaseId));
+    broadcast("catalog.updated", { entity: "item", userId }, { all: true, rooms: ["catalog"] });
 
     return c.json({ message: "ক্রয় চালান সফলভাবে মুছে ফেলা হয়েছে এবং স্টক সমন্বয় করা হয়েছে" }, HttpStatusCodes.OK);
   } catch (error) {

@@ -1837,7 +1837,7 @@ onMounted(async () => {
   window.addEventListener("click", closeActionMenu);
 
   cleanupCatalogSync = onCatalogUpdated(async () => {
-    await Promise.all([fetchCatalogData(), fetchBrands()]);
+    await Promise.all([fetchCatalogData(), fetchBrands(), fetchItems()]);
   });
 });
 
