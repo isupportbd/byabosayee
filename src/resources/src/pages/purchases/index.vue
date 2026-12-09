@@ -242,8 +242,10 @@
                   পণ্যের নাম <span class="text-danger">*</span>
                 </label>
                 <Select
+                  :key="`purchase-item-select-${editingIndex}-${currentItem.itemId || 'none'}`"
                   v-model="currentItem.itemId"
                   :options="itemsList"
+                  value-key="id"
                   label="name"
                   placeholder="পণ্য নির্বাচন করুন"
                   :searchable="true"
