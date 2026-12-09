@@ -409,10 +409,9 @@
                 <th style="width: 9%;">সাব-ক্যাটাগরি</th>
                 <th style="width: 8%;">ধরন</th>
                 <th style="width: 9%;">ব্র্যান্ড</th>
-                <th style="width: 17%;">পণ্যের নাম</th>
-                <th style="width: 9%;">পণ্য কোড</th>
-                <th style="width: 8%;" class="text-center">ডিজাইন কোড</th>
-                <th style="width: 7%;">সাইজ</th>
+                <th style="width: 19%;">পণ্যের নাম</th>
+                <th style="width: 10%;">পণ্য কোড</th>
+                <th style="width: 8%;">সাইজ</th>
                 <th style="width: 7%;">একক</th>
                 <th style="width: 7%;" class="text-end">স্টক</th>
                 <th style="width: 75px;" class="text-center">স্টেটাস</th>
@@ -468,14 +467,7 @@
                   </span>
                 </td>
 
-                <!-- ৫. ডিজাইন কোড -->
-                <td class="text-center">
-                  <span class="badge bg-light text-primary border font-monospace small px-2 py-0.5">
-                    {{ item.designCode || 'DGN001' }}
-                  </span>
-                </td>
-
-                <!-- ৬. সাইজ (রেগুলার ফন্ট) -->
+                <!-- ৫. সাইজ (রেগুলার ফন্ট) -->
                 <td>
                   <span class="item-cell-text">
                     {{ item.size?.name || '-' }}
