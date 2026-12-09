@@ -1455,14 +1455,16 @@ export const updateItem: Handler = async (c: any) => {
         }, HttpStatusCodes.CONFLICT);
       }
     }
+    const isFamilyChanged = subCatId !== curSubCatId || brandId !== curBrandId || productTypeId !== curTypeId;
     let finalCode = currentItem.code;
-    if (body.code !== undefined && body.code?.trim()) {
+    if (body.code !== undefined && body.code?.trim() && !isFamilyChanged) {
       finalCode = body.code.trim();
-    } else if (subCatId && (subCatId !== curSubCatId || brandId !== curBrandId || productTypeId !== curTypeId || !finalCode)) {
+    } else if (subCatId && (isFamilyChanged || !finalCode)) {
       const existingFamilyRes = await db.execute(sql`
         SELECT "code"
         FROM "items"
         WHERE "user_id" = ${userId}
+          AND "id" != ${id}
           AND "sub_category_id" = ${subCatId}
           AND (${brandId ? sql`"brand_id" = ${brandId}` : sql`"brand_id" IS NULL`})
           AND (${productTypeId ? sql`"product_type_id" = ${productTypeId}` : sql`"product_type_id" IS NULL`})
@@ -1473,6 +1475,30 @@ export const updateItem: Handler = async (c: any) => {
       const existingFamily = (existingFamilyRes.rows || existingFamilyRes)[0];
       if (existingFamily && existingFamily.code) {
         finalCode = existingFamily.code;
+      } else if (isFamilyChanged || !finalCode) {
+        const sharedOldCodeRes = currentItem.code
+          ? await db.execute(sql`SELECT count(*)::int as cnt FROM "items" WHERE "user_id" = ${userId} AND "id" != ${id} AND "code" = ${currentItem.code}`)
+          : { rows: [{ cnt: 0 }] };
+        const sharedCount = Number(((sharedOldCodeRes as any).rows || sharedOldCodeRes)[0]?.cnt || 0);
+        if (sharedCount > 0 || !finalCode) {
+          const compSettings = await db.query.companySettings.findFirst({
+            where: eq(companySettings.userId, userId)
+          });
+          const prefix = compSettings?.productPrefix || "PRD-";
+          const existingMaxCode = await db.execute(sql`
+            SELECT COALESCE(MAX(
+              CASE
+                WHEN "code" ~* ('^' || ${prefix} || '[0-9]+$') THEN SUBSTRING("code" from (LENGTH(${prefix}) + 1))::int
+                WHEN "code" ~* '^PRD-[0-9]+$' THEN SUBSTRING("code" from 5)::int
+                ELSE 0
+              END
+            ), 0)::int as max_num
+            FROM "items"
+            WHERE "user_id" = ${userId}
+          `);
+          const maxNum = Number((existingMaxCode.rows || existingMaxCode)[0]?.max_num || 0);
+          finalCode = `${prefix}${maxNum + 1}`;
+        }
       }
     }
 

@@ -1075,7 +1075,6 @@ function onNewDesignToggle() {
 }
 
 function onDesignCodeInput() {
-  if (isEditing.value) return;
   const subCat = allSubCategoriesList.value.find(
     (s: any) => String(s.id) === String(form.subCategoryId)
   );
@@ -1252,8 +1251,8 @@ const filteredUnitsList = computed(() => {
  * পণ্যের নাম: সাবক্যাটাগরি_ব্রান্ড_ডিজাইন কোড যা সম্পূর্ণ ইউনিক হবে।
  * উদাহরণ: "এপ্রোন_বাটা_DGN001", "টি-শার্ট_ইজি_DGN002"
  */
-function updateAutoItemName() {
-  if (isEditing.value) return;
+function updateAutoItemName(force = false) {
+  if (isEditing.value && !force) return;
 
   const subCat = allSubCategoriesList.value.find(
     (s: any) => String(s.id) === String(form.subCategoryId)
@@ -1304,24 +1303,29 @@ function onCategoryChange() {
 function onSubCategoryChange() {
   form.productTypeId = "";
   form.sizeId = "";
-  if (isNewDesign.value) {
-    form.designCode = computeNextDesignCode(form.subCategoryId, form.productTypeId, form.brandId);
-  } else {
-    form.designCode = getLatestDesignCode(form.subCategoryId, form.productTypeId, form.brandId);
+  form.unitId = "";
+  if (!isEditing.value) {
+    if (isNewDesign.value) {
+      form.designCode = computeNextDesignCode(form.subCategoryId, form.productTypeId, form.brandId);
+    } else {
+      form.designCode = getLatestDesignCode(form.subCategoryId, form.productTypeId, form.brandId);
+    }
   }
-  updateAutoItemName();
-  if (filteredUnitsList.value.length === 1 && !form.unitId) {
+  updateAutoItemName(true);
+  if (filteredUnitsList.value.length === 1) {
     form.unitId = filteredUnitsList.value[0].id;
   }
 }
 
 function onProductTypeChange() {
-  if (isNewDesign.value) {
-    form.designCode = computeNextDesignCode(form.subCategoryId, form.productTypeId, form.brandId);
-  } else {
-    form.designCode = getLatestDesignCode(form.subCategoryId, form.productTypeId, form.brandId);
+  if (!isEditing.value) {
+    if (isNewDesign.value) {
+      form.designCode = computeNextDesignCode(form.subCategoryId, form.productTypeId, form.brandId);
+    } else {
+      form.designCode = getLatestDesignCode(form.subCategoryId, form.productTypeId, form.brandId);
+    }
   }
-  updateAutoItemName();
+  updateAutoItemName(true);
 }
 
 function onSizeChange() {
@@ -1332,12 +1336,14 @@ function onSizeChange() {
 }
 
 function onBrandChange() {
-  if (isNewDesign.value) {
-    form.designCode = computeNextDesignCode(form.subCategoryId, form.productTypeId, form.brandId);
-  } else {
-    form.designCode = getLatestDesignCode(form.subCategoryId, form.productTypeId, form.brandId);
+  if (!isEditing.value) {
+    if (isNewDesign.value) {
+      form.designCode = computeNextDesignCode(form.subCategoryId, form.productTypeId, form.brandId);
+    } else {
+      form.designCode = getLatestDesignCode(form.subCategoryId, form.productTypeId, form.brandId);
+    }
   }
-  updateAutoItemName();
+  updateAutoItemName(true);
 }
 
 watch(
@@ -1718,10 +1724,6 @@ async function submitForm() {
       unitId: Number(form.unitId),
       stockQuantity: 0
     };
-    if (isEditing.value && form.code) {
-      payload.code = form.code.trim();
-    }
-
     if (isEditing.value && editingItem.value) {
       const res = await axios.put(`/api/inventory/items/${editingItem.value.id}`, payload);
       showToast(res.data?.message || "পণ্য সফলভাবে আপডেট হয়েছে", "success");
