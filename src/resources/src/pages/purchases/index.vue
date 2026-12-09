@@ -301,11 +301,11 @@
 
               <!-- ৪. কালার -->
               <div class="col-item-color">
-                <label class="form-label small fw-semibold mb-1 text-truncate d-block" title="কালার">কালার</label>
+                <label class="form-label small fw-semibold mb-1 text-truncate d-block" title="কালার">কালার <span class="text-danger">*</span></label>
                 <Select
                   v-model="currentItem.colorId"
                   :options="colorsList"
-                  placeholder="(ঐচ্ছিক)"
+                  placeholder="কালার বাছুন *"
                   :clearable="true"
                   :searchable="true"
                   @change="onCurrentItemColorChange">
@@ -2278,6 +2278,10 @@ function addItemToList() {
   }
   if (currentItem.quantity === "" || currentItem.quantity === null || (Number(currentItem.quantity) || 0) <= 0) {
     showToast("অনুগ্রহ করে পণ্যের পরিমাণ উল্লেখ করুন (কমপক্ষে ১)", "warning");
+    return;
+  }
+  if (!currentItem.colorId) {
+    showToast("অনুগ্রহ করে পণ্যের কালার নির্বাচন করুন", "warning");
     return;
   }
   if (currentItem.unitPrice === "" || currentItem.unitPrice === null || (Number(currentItem.unitPrice) || 0) <= 0) {
