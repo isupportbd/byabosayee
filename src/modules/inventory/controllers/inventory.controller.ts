@@ -2002,7 +2002,8 @@ export const createPurchase: Handler = async (c: any) => {
           matchedItem.barcode && matchedItem.barcode.length <= 8
             ? matchedItem.barcode
             : `${Number(matchedItem.id).toString(16).toUpperCase().padStart(4, "0")}-${yearDigit}${monthHex}1`;
-        code = canonicalBarcode;
+        const colorHex = colorId ? `-${Number(colorId).toString(16).toUpperCase().padStart(2, "0")}` : "";
+        code = `${canonicalBarcode}${colorHex}`;
 
         await db.execute(sql`
           UPDATE "items"
@@ -2040,7 +2041,8 @@ export const createPurchase: Handler = async (c: any) => {
           .returning();
         itemId = newItem.id;
         const hexItem = Number(newItem.id).toString(16).toUpperCase().padStart(4, "0");
-        code = `${hexItem}-${yearDigit}${monthHex}1`;
+        const colorHex = colorId ? `-${Number(colorId).toString(16).toUpperCase().padStart(2, "0")}` : "";
+        code = `${hexItem}-${yearDigit}${monthHex}1${colorHex}`;
         const maxCodeRes = await db.execute(sql`
           SELECT COALESCE(MAX(
             CASE WHEN "code" ~* '^PRD-[0-9]+$' THEN SUBSTRING("code" FROM 5)::int ELSE 0 END
@@ -2048,7 +2050,7 @@ export const createPurchase: Handler = async (c: any) => {
           FROM "items" WHERE "user_id" = ${userId}
         `);
         const nextPrdNum = Number(((maxCodeRes as any).rows || maxCodeRes)[0]?.max_num || 0) + 1;
-        await db.update(items).set({ code: `PRD-${nextPrdNum}`, barcode: code }).where(eq(items.id, newItem.id));
+        await db.update(items).set({ code: `PRD-${nextPrdNum}`, barcode: `${hexItem}-${yearDigit}${monthHex}1` }).where(eq(items.id, newItem.id));
       }
 
       // Insert purchase item record with all 21 audit/accounting fields
@@ -2309,7 +2311,8 @@ export const updatePurchase: Handler = async (c: any) => {
             itemToUpdate.barcode && String(itemToUpdate.barcode).length <= 8
               ? itemToUpdate.barcode
               : `${Number(itemToUpdate.id).toString(16).toUpperCase().padStart(4, "0")}-${yearDigit}${monthHex}1`;
-          code = canonicalBarcode;
+          const colorHex = colorId ? `-${Number(colorId).toString(16).toUpperCase().padStart(2, "0")}` : "";
+        code = `${canonicalBarcode}${colorHex}`;
           await db.execute(sql`
             UPDATE "items"
             SET "stock_quantity" = "stock_quantity" + ${qty},
@@ -2344,7 +2347,8 @@ export const updatePurchase: Handler = async (c: any) => {
           .returning();
         itemId = newItem.id;
         const hexItem = Number(newItem.id).toString(16).toUpperCase().padStart(4, "0");
-        code = `${hexItem}-${yearDigit}${monthHex}1`;
+        const colorHex = colorId ? `-${Number(colorId).toString(16).toUpperCase().padStart(2, "0")}` : "";
+        code = `${hexItem}-${yearDigit}${monthHex}1${colorHex}`;
         const maxCodeRes = await db.execute(sql`
           SELECT COALESCE(MAX(
             CASE WHEN "code" ~* '^PRD-[0-9]+$' THEN SUBSTRING("code" FROM 5)::int ELSE 0 END
@@ -2352,7 +2356,7 @@ export const updatePurchase: Handler = async (c: any) => {
           FROM "items" WHERE "user_id" = ${userId}
         `);
         const nextPrdNum = Number(((maxCodeRes as any).rows || maxCodeRes)[0]?.max_num || 0) + 1;
-        await db.update(items).set({ code: `PRD-${nextPrdNum}`, barcode: code }).where(eq(items.id, newItem.id));
+        await db.update(items).set({ code: `PRD-${nextPrdNum}`, barcode: `${hexItem}-${yearDigit}${monthHex}1` }).where(eq(items.id, newItem.id));
       }
 
       const [pItem] = await db
