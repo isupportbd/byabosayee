@@ -1169,6 +1169,92 @@ export const listItems: Handler = async (c: any) => {
     ? enriched.filter((it: any) => Boolean(it.hasPurchases) || Number(it.totalPurchased || 0) > 0 || Number(it.stockQuantity || 0) > 0)
     : enriched;
 
+  const variantsMode = c.req.query("variants") === "true" || c.req.query("variants") === "1";
+  if (variantsMode) {
+    try {
+      const vpRowsRes = await db.execute(sql`
+        SELECT
+          pi."item_id" AS item_id,
+          COALESCE(pi."size_id", 0)::int AS size_id,
+          COALESCE(pi."color_id", 0)::int AS color_id,
+          COALESCE(SUM(pi."quantity"), 0)::int AS purchased_qty,
+          MAX(pi."unit_cost") AS unit_cost,
+          MAX(pi."selling_price") AS selling_price
+        FROM "purchase_items" pi
+        INNER JOIN "purchases" p ON p."id" = pi."purchase_id"
+        WHERE p."user_id" = ${userId} AND pi."item_id" IS NOT NULL
+        GROUP BY pi."item_id", COALESCE(pi."size_id", 0), COALESCE(pi."color_id", 0)
+      `);
+      const vsRowsRes = await db.execute(sql`
+        SELECT
+          si."item_id" AS item_id,
+          COALESCE(si."size_id", 0)::int AS size_id,
+          COALESCE(si."color_id", 0)::int AS color_id,
+          COALESCE(SUM(si."quantity"), 0)::int AS sold_qty
+        FROM "sale_items" si
+        INNER JOIN "sales" s ON s."id" = si."sale_id"
+        WHERE s."user_id" = ${userId} AND si."item_id" IS NOT NULL
+        GROUP BY si."item_id", COALESCE(si."size_id", 0), COALESCE(si."color_id", 0)
+      `);
+      const allColorsRes = await db.execute(sql`SELECT "id", "name", "code" FROM "colors" WHERE "user_id" = ${userId}`);
+      const allSizesRes = await db.execute(sql`SELECT "id", "name" FROM "sizes" WHERE "user_id" = ${userId}`);
+
+      const vpRows = (vpRowsRes as any).rows || vpRowsRes || [];
+      const vsRows = (vsRowsRes as any).rows || vsRowsRes || [];
+      const cMap = new Map<number, any>();
+      for (const c of ((allColorsRes as any).rows || allColorsRes || [])) cMap.set(Number(c.id), c);
+      const sMap = new Map<number, any>();
+      for (const s of ((allSizesRes as any).rows || allSizesRes || [])) sMap.set(Number(s.id), s);
+
+      const soldMap = new Map<string, number>();
+      for (const r of vsRows) {
+        soldMap.set(`${r.item_id}_${r.size_id}_${r.color_id}`, Number(r.sold_qty || 0));
+      }
+
+      const variantsByItem = new Map<number, any[]>();
+      for (const r of vpRows) {
+        const iid = Number(r.item_id);
+        if (!variantsByItem.has(iid)) variantsByItem.set(iid, []);
+        variantsByItem.get(iid)!.push(r);
+      }
+
+      const expanded: any[] = [];
+      for (const it of finalData) {
+        const itemVariants = variantsByItem.get(Number(it.id));
+        if (!itemVariants || itemVariants.length === 0) {
+          expanded.push(it);
+          continue;
+        }
+        for (const v of itemVariants) {
+          const sid = Number(v.size_id || 0);
+          const cid = Number(v.color_id || 0);
+          const sold = soldMap.get(`${it.id}_${sid}_${cid}`) || 0;
+          const vStock = Math.max(0, Number(v.purchased_qty || 0) - sold);
+          const colorObj = cid > 0 && cMap.has(cid) ? cMap.get(cid) : it.color;
+          const sizeObj = sid > 0 && sMap.has(sid) ? sMap.get(sid) : it.size;
+          const baseBarcode = it.barcode || `${Number(it.id).toString(16).toUpperCase().padStart(4, "0")}-6C1`;
+          const colorHex = cid > 0 ? `-${cid.toString(16).toUpperCase().padStart(2, "0")}` : "";
+          const variantBarcode = `${baseBarcode}${colorHex}`;
+          expanded.push({
+            ...it,
+            variantKey: `${it.id}_${sid}_${cid}`,
+            sizeId: sid || it.sizeId,
+            size: sizeObj ? { id: sizeObj.id, name: sizeObj.name } : it.size,
+            colorId: cid || it.colorId,
+            color: colorObj ? { id: colorObj.id, name: colorObj.name, code: colorObj.code } : it.color,
+            stockQuantity: vStock,
+            barcode: variantBarcode,
+            latestBarcode: variantBarcode,
+            purchasePrice: v.unit_cost !== undefined && v.unit_cost !== null ? String(Number(v.unit_cost).toFixed(2)) : it.purchasePrice
+          });
+        }
+      }
+      return c.json({ message: "Success", data: expanded }, HttpStatusCodes.OK);
+    } catch (err) {
+      console.error("Variants expansion error:", err);
+    }
+  }
+
   return c.json({ message: "Success", data: finalData }, HttpStatusCodes.OK);
 };
 

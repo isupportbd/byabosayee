@@ -478,7 +478,7 @@ const paginationData = computed(() => {
 async function fetchItems() {
   loading.value = true;
   try {
-    const res = await axios.get("/api/inventory/items");
+    const res = await axios.get("/api/inventory/items?variants=true");
     itemsList.value = res.data?.data || [];
   } catch (err) {
     console.error("Failed to fetch stock items:", err);
