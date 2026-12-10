@@ -1188,16 +1188,16 @@ export const listItems: Handler = async (c: any) => {
       const vsRowsRes = await db.execute(sql`
         SELECT
           si."item_id" AS item_id,
-          COALESCE(si."size_id", 0)::int AS size_id,
-          COALESCE(si."color_id", 0)::int AS color_id,
+          LOWER(TRIM(COALESCE(si."size_name", ''))) AS size_name,
+          LOWER(TRIM(COALESCE(si."color_name", ''))) AS color_name,
           COALESCE(SUM(si."quantity"), 0)::int AS sold_qty
         FROM "sale_items" si
         INNER JOIN "sales" s ON s."id" = si."sale_id"
         WHERE s."user_id" = ${userId} AND si."item_id" IS NOT NULL
-        GROUP BY si."item_id", COALESCE(si."size_id", 0), COALESCE(si."color_id", 0)
+        GROUP BY si."item_id", LOWER(TRIM(COALESCE(si."size_name", ''))), LOWER(TRIM(COALESCE(si."color_name", '')))
       `);
-      const allColorsRes = await db.execute(sql`SELECT "id", "name", "code" FROM "colors" WHERE "user_id" = ${userId}`);
-      const allSizesRes = await db.execute(sql`SELECT "id", "name" FROM "sizes" WHERE "user_id" = ${userId}`);
+      const allColorsRes = await db.execute(sql`SELECT "id", "name", "code" FROM "colors"`);
+      const allSizesRes = await db.execute(sql`SELECT "id", "name" FROM "sizes"`);
 
       const vpRows = (vpRowsRes as any).rows || vpRowsRes || [];
       const vsRows = (vsRowsRes as any).rows || vsRowsRes || [];
@@ -1208,7 +1208,7 @@ export const listItems: Handler = async (c: any) => {
 
       const soldMap = new Map<string, number>();
       for (const r of vsRows) {
-        soldMap.set(`${r.item_id}_${r.size_id}_${r.color_id}`, Number(r.sold_qty || 0));
+        soldMap.set(`${r.item_id}_${r.size_name || ''}_${r.color_name || ''}`, Number(r.sold_qty || 0));
       }
 
       const variantsByItem = new Map<number, any[]>();
@@ -1228,10 +1228,12 @@ export const listItems: Handler = async (c: any) => {
         for (const v of itemVariants) {
           const sid = Number(v.size_id || 0);
           const cid = Number(v.color_id || 0);
-          const sold = soldMap.get(`${it.id}_${sid}_${cid}`) || 0;
-          const vStock = Math.max(0, Number(v.purchased_qty || 0) - sold);
           const colorObj = cid > 0 && cMap.has(cid) ? cMap.get(cid) : it.color;
           const sizeObj = sid > 0 && sMap.has(sid) ? sMap.get(sid) : it.size;
+          const sKey = String(sizeObj?.name || "").trim().toLowerCase();
+          const cKey = String(colorObj?.name || "").trim().toLowerCase();
+          const sold = soldMap.get(`${it.id}_${sKey}_${cKey}`) || 0;
+          const vStock = Math.max(0, Number(v.purchased_qty || 0) - sold);
           const baseBarcode = it.barcode || `${Number(it.id).toString(16).toUpperCase().padStart(4, "0")}-6C1`;
           const colorHex = cid > 0 ? `-${cid.toString(16).toUpperCase().padStart(2, "0")}` : "";
           const variantBarcode = `${baseBarcode}${colorHex}`;
