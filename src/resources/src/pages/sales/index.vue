@@ -235,6 +235,7 @@
                 <Select
                   v-model="selectedDropdownItem"
                   :options="posItemOptions"
+                  :reduce="(opt: any) => opt.variantKey || opt.id"
                   :filter-by="filterPosItem"
                   :reset-key="selectResetKey"
                   :selectable="(opt: any) => Number(opt.sellingPrice) > 0"
@@ -2037,7 +2038,9 @@ function handleDropdownProductSelect(val?: any) {
       ? itemsList.value.find((it) =>
           val.variantKey ? it.variantKey === val.variantKey : Number(it.id) === Number(val.id)
         ) || val
-      : itemsList.value.find((it) => Number(it.id) === Number(val));
+      : itemsList.value.find((it) =>
+          (it.variantKey && String(it.variantKey) === String(val)) || Number(it.id) === Number(val)
+        );
   if (item) {
     if (!Number(item.sellingPrice) || Number(item.sellingPrice) <= 0) {
       showToast(`"${cleanItemName(item.name)}" পণ্যটির বিক্রয় মূল্য নির্ধারণ বাকি থাকায় বিক্রয়ে যুক্ত করা যাবে না`, "warning");
