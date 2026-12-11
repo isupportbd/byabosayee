@@ -751,7 +751,7 @@ async function fetchItems() {
   loading.value = true;
   try {
     const [itemsRes, catsRes, brandsRes, compRes] = await Promise.all([
-      axios.get("/api/inventory/items?variants=true"),
+      axios.get("/api/inventory/items?variants=true&purchasedOnly=true"),
       axios.get("/api/catalog/categories").catch(() => ({ data: { data: [] } })),
       axios.get("/api/inventory/brands").catch(() => ({ data: { data: [] } })),
       axios.get("/api/company/profile").catch(() => ({ data: { data: null } }))
