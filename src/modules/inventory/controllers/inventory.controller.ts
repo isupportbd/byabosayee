@@ -525,7 +525,9 @@ export const getStats: Handler = async (c: any) => {
       purchaseAggRes,
       salesAggRes,
       salesReturnsAggRes,
-      purchaseReturnsAggRes
+      purchaseReturnsAggRes,
+      pricingsCountRes,
+      barcodesCountRes
     ] = await Promise.all([
       db.execute(sql`SELECT count(*)::int as count, coalesce(sum(stock_quantity), 0)::int as total_stock, coalesce(sum(stock_quantity * purchase_price), 0)::numeric as stock_value FROM "items" WHERE "user_id" = ${userId}`),
       db.execute(sql`SELECT count(*)::int as count FROM "brands" WHERE "user_id" = ${userId}`),
@@ -535,7 +537,9 @@ export const getStats: Handler = async (c: any) => {
       db.execute(sql`SELECT count(*)::int as count, coalesce(sum(total_amount), 0)::numeric as total_amount FROM "purchases" WHERE "user_id" = ${userId}`),
       db.execute(sql`SELECT count(*)::int as count, coalesce(sum(total_amount), 0)::numeric as total_amount FROM "sales" WHERE "user_id" = ${userId}`),
       db.execute(sql`SELECT count(*)::int as count, coalesce(sum(return_total), 0)::numeric as total_amount FROM "sales_returns" WHERE "user_id" = ${userId}`).catch(() => ({ rows: [{ count: 0, total_amount: 0 }] })),
-      db.execute(sql`SELECT count(*)::int as count, coalesce(sum(return_total), 0)::numeric as total_amount FROM "purchase_returns" WHERE "user_id" = ${userId}`).catch(() => ({ rows: [{ count: 0, total_amount: 0 }] }))
+      db.execute(sql`SELECT count(*)::int as count, coalesce(sum(return_total), 0)::numeric as total_amount FROM "purchase_returns" WHERE "user_id" = ${userId}`).catch(() => ({ rows: [{ count: 0, total_amount: 0 }] })),
+      db.execute(sql`SELECT count(DISTINCT "item_id")::int as count FROM "item_pricings" WHERE "user_id" = ${userId}`).catch(() => ({ rows: [{ count: 0 }] })),
+      db.execute(sql`SELECT count(DISTINCT (pi."item_id", COALESCE(pi."size_id", 0), COALESCE(pi."color_id", 0)))::int as count FROM "purchase_items" pi INNER JOIN "purchases" p ON p."id" = pi."purchase_id" WHERE p."user_id" = ${userId} AND pi."item_id" IS NOT NULL`).catch(() => ({ rows: [{ count: 0 }] }))
     ]);
 
     const itemRow = (itemCountRes.rows || itemCountRes)[0] as any || {};
@@ -547,6 +551,8 @@ export const getStats: Handler = async (c: any) => {
     const salesRow = (salesAggRes.rows || salesAggRes)[0] as any || {};
     const salesRetRow = ((salesReturnsAggRes as any).rows || salesReturnsAggRes)[0] as any || {};
     const purchaseRetRow = ((purchaseReturnsAggRes as any).rows || purchaseReturnsAggRes)[0] as any || {};
+    const pricingsRow = ((pricingsCountRes as any).rows || pricingsCountRes)[0] as any || {};
+    const barcodesRow = ((barcodesCountRes as any).rows || barcodesCountRes)[0] as any || {};
 
     return c.json(
       {
@@ -558,6 +564,8 @@ export const getStats: Handler = async (c: any) => {
             stockValue: Number(itemRow.stock_value || 0)
           },
           brands: { count: Number(brandRow.count || 0) },
+          pricings: { count: Number(pricingsRow.count || 0) },
+          barcodes: { count: Number(barcodesRow.count || 0) },
           suppliers: { count: Number(supplierRow.count || 0) },
           manufacturers: { count: Number(manufacturerRow.count || 0) },
           customers: { count: Number(customerRow.count || 0) },

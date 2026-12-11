@@ -196,7 +196,7 @@
                 <div class="d-flex justify-content-between align-items-end gap-2 pt-1">
                   <div class="min-w-0">
                     <div class="d-flex align-items-baseline">
-                      <span class="stat-value me-1 text-purple">{{ toBengaliNumber(inventoryStats.items.count) }}</span>
+                      <span class="stat-value me-1 text-purple">{{ toBengaliNumber(inventoryStats.pricings?.count ?? 0) }}</span>
                       <span class="text-muted small">টি পণ্যের বিক্রয়মূল্য</span>
                     </div>
                     <p class="text-muted small mb-0 mt-1 text-truncate">
@@ -432,7 +432,7 @@
                 <div class="d-flex justify-content-between align-items-end gap-2 pt-1">
                   <div class="min-w-0">
                     <div class="d-flex align-items-baseline">
-                      <span class="stat-value me-1 text-dark">{{ toBengaliNumber(inventoryStats.items.count) }}</span>
+                      <span class="stat-value me-1 text-dark">{{ toBengaliNumber(inventoryStats.barcodes?.count ?? 0) }}</span>
                       <span class="text-muted small">টি কোড জেনারেটেড</span>
                     </div>
                     <p class="text-muted small mb-0 mt-1 text-truncate">
