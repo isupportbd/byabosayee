@@ -2329,8 +2329,14 @@ function addItemToList() {
     const sameItem =
       (existing.itemId && rowData.itemId && Number(existing.itemId) === Number(rowData.itemId)) ||
       cleanItemName(existing.name).toLowerCase() === rowData.name.toLowerCase();
-    const sameSize = String(existing.sizeId || "") === String(rowData.sizeId || "");
-    const sameColor = String(existing.colorId || "") === String(rowData.colorId || "");
+    const sameSize =
+      existing.sizeId && rowData.sizeId
+        ? Number(existing.sizeId) === Number(rowData.sizeId)
+        : String(existing.sizeName || "").toLowerCase() === String(rowData.sizeName || "").toLowerCase();
+    const sameColor =
+      existing.colorId && rowData.colorId
+        ? Number(existing.colorId) === Number(rowData.colorId)
+        : String(existing.colorName || "").toLowerCase() === String(rowData.colorName || "").toLowerCase();
     return sameItem && sameSize && sameColor;
   });
 
