@@ -2326,9 +2326,10 @@ function addItemToList() {
 
   const duplicateIdx = form.items.findIndex((existing, idx) => {
     if (editingIndex.value !== null && idx === editingIndex.value) return false;
+    const sameName = cleanItemName(existing.name).toLowerCase() === cleanItemName(rowData.name).toLowerCase();
     const sameItem =
-      (existing.itemId && rowData.itemId && Number(existing.itemId) === Number(rowData.itemId)) ||
-      cleanItemName(existing.name).toLowerCase() === rowData.name.toLowerCase();
+      sameName &&
+      (!existing.itemId || !rowData.itemId || Number(existing.itemId) === Number(rowData.itemId));
     const sameSize =
       existing.sizeId && rowData.sizeId
         ? Number(existing.sizeId) === Number(rowData.sizeId)
