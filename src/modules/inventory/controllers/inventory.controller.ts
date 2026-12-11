@@ -2221,40 +2221,8 @@ export const createPurchase: Handler = async (c: any) => {
           WHERE "id" = ${itemId} AND "user_id" = ${userId}
         `);
       } else {
-        // Create new variant item in items table
-        const [newItem] = await db
-          .insert(items)
-          .values({
-            userId,
-            name: itemName,
-            code: null,
-            barcode: null,
-            categoryId,
-            subCategoryId,
-            brandId,
-            sizeId,
-            colorId,
-            unitId,
-            supplierId,
-            manufacturerId,
-            purchasePrice: actualPurchasePrice,
-            sellingPrice: sellingPriceVal,
-            stockQuantity: qty,
-            isActive: true
-          })
-          .returning();
-        itemId = newItem.id;
-        const hexItem = Number(newItem.id).toString(16).toUpperCase().padStart(4, "0");
-        const colorHex = colorId ? `-${Number(colorId).toString(16).toUpperCase().padStart(2, "0")}` : "";
-        code = `${hexItem}-${yearDigit}${monthHex}1${colorHex}`;
-        const maxCodeRes = await db.execute(sql`
-          SELECT COALESCE(MAX(
-            CASE WHEN "code" ~* '^PRD-[0-9]+$' THEN SUBSTRING("code" FROM 5)::int ELSE 0 END
-          ), 0)::int AS max_num
-          FROM "items" WHERE "user_id" = ${userId}
-        `);
-        const nextPrdNum = Number(((maxCodeRes as any).rows || maxCodeRes)[0]?.max_num || 0) + 1;
-        await db.update(items).set({ code: `PRD-${nextPrdNum}`, barcode: `${hexItem}-${yearDigit}${monthHex}1` }).where(eq(items.id, newItem.id));
+        // Never auto-create items during purchase; products must be created on /items first.
+        itemId = null;
       }
 
       // Insert purchase item record with all 21 audit/accounting fields
@@ -2535,41 +2503,7 @@ export const updatePurchase: Handler = async (c: any) => {
           itemId = null;
         }
       }
-      if (!itemId) {
-        const [newItem] = await db
-          .insert(items)
-          .values({
-            userId,
-            name: itemName,
-            code: null,
-            barcode: null,
-            categoryId,
-            subCategoryId,
-            brandId,
-            sizeId,
-            colorId,
-            unitId,
-            supplierId,
-            manufacturerId,
-            purchasePrice: String(unitCost),
-            sellingPrice: sellingPriceVal,
-            stockQuantity: qty,
-            isActive: true
-          })
-          .returning();
-        itemId = newItem.id;
-        const hexItem = Number(newItem.id).toString(16).toUpperCase().padStart(4, "0");
-        const colorHex = colorId ? `-${Number(colorId).toString(16).toUpperCase().padStart(2, "0")}` : "";
-        code = `${hexItem}-${yearDigit}${monthHex}1${colorHex}`;
-        const maxCodeRes = await db.execute(sql`
-          SELECT COALESCE(MAX(
-            CASE WHEN "code" ~* '^PRD-[0-9]+$' THEN SUBSTRING("code" FROM 5)::int ELSE 0 END
-          ), 0)::int AS max_num
-          FROM "items" WHERE "user_id" = ${userId}
-        `);
-        const nextPrdNum = Number(((maxCodeRes as any).rows || maxCodeRes)[0]?.max_num || 0) + 1;
-        await db.update(items).set({ code: `PRD-${nextPrdNum}`, barcode: `${hexItem}-${yearDigit}${monthHex}1` }).where(eq(items.id, newItem.id));
-      }
+      // Never auto-create items during purchase update; products must be created on /items first.
 
       const [pItem] = await db
         .insert(purchaseItems)
