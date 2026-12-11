@@ -1909,7 +1909,14 @@ function addItemToCart(item: any) {
   }
 
   // Check if item already exists in cart
-  const existing = cartItems.value.find((c) => c.itemId === item.id);
+  const targetSize = item.size?.name || item.sizeName || "";
+  const targetColor = item.color?.name || item.colorName || "";
+  const existing = cartItems.value.find(
+    (c) =>
+      c.itemId === item.id &&
+      (c.sizeName || "") === targetSize &&
+      (c.colorName || "") === targetColor
+  );
   if (existing) {
     if (existing.quantity + 1 > existing.availableStock) {
       showToast(`"${cleanItemName(item.name)}" এর সর্বোচ্চ উপলব্ধ স্টক ${existing.availableStock} টি`, "warning");
