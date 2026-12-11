@@ -2072,10 +2072,13 @@ function handleBarcodeScan() {
 let isAddingDropdownItem = false;
 function handleDropdownProductSelect(val?: any) {
   if (!val || isAddingDropdownItem) return;
-  const itemId = typeof val === "object" ? val.id : val;
-  if (!itemId) return;
   isAddingDropdownItem = true;
-  const item = itemsList.value.find((it) => Number(it.id) === Number(itemId));
+  const item =
+    typeof val === "object" && val !== null
+      ? itemsList.value.find((it) =>
+          val.variantKey ? it.variantKey === val.variantKey : Number(it.id) === Number(val.id)
+        ) || val
+      : itemsList.value.find((it) => Number(it.id) === Number(val));
   if (item) {
     if (!Number(item.sellingPrice) || Number(item.sellingPrice) <= 0) {
       showToast(`"${cleanItemName(item.name)}" পণ্যটির বিক্রয় মূল্য নির্ধারণ বাকি থাকায় বিক্রয়ে যুক্ত করা যাবে না`, "warning");
