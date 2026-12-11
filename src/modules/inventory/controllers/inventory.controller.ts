@@ -513,7 +513,7 @@ export const getStats: Handler = async (c: any) => {
   if (!userId) {
     return c.json({ message: "অননুমোদিত অ্যাক্সেস" }, HttpStatusCodes.UNAUTHORIZED);
   }
-  await syncInventoryStockAndItems(userId);
+  // Read-only endpoint: no stock sync mutation on GET.
 
   try {
     const [
@@ -993,7 +993,7 @@ export const listItems: Handler = async (c: any) => {
   const userId = getUserId(c);
   if (!userId) return c.json({ message: "অননুমোদিত অ্যাক্সেস" }, HttpStatusCodes.UNAUTHORIZED);
 
-  await syncInventoryStockAndItems(userId);
+  // Read-only endpoint: no stock sync mutation on GET.
 
   const list = await db.query.items.findMany({
     where: eq(items.userId, userId),
@@ -1014,7 +1014,7 @@ export const listItems: Handler = async (c: any) => {
     // Query latest pricing info from item_pricings (for accurate selling price & VAT rate per user request)
     let enriched = list;
     try {
-      const [latestPurchases, latestPricings, stockPurchases, stockSales] = await Promise.all([
+      const [latestPurchases, latestPricings, stockPurchases, stockSales, stockGoodReturns, stockExchangeOut, stockPurchaseReturns] = await Promise.all([
         db.execute(sql`
           SELECT DISTINCT ON (pi.item_id) 
             pi.item_id as "itemId",
@@ -1054,6 +1054,27 @@ export const listItems: Handler = async (c: any) => {
           JOIN "sales" s ON s.id = si.sale_id
           WHERE s.user_id = ${userId} AND s.status != 'draft' AND si.item_id IS NOT NULL
           GROUP BY si.item_id
+        `),
+        db.execute(sql`
+          SELECT sri.item_id as "itemId", SUM(sri.quantity)::int as "totalReturned"
+          FROM "sales_return_items" sri
+          JOIN "sales_returns" sr ON sr.id = sri.sales_return_id
+          WHERE sr.user_id = ${userId} AND sri.condition = 'good' AND sri.item_id IS NOT NULL
+          GROUP BY sri.item_id
+        `),
+        db.execute(sql`
+          SELECT srei.item_id as "itemId", SUM(srei.quantity)::int as "totalExchangedOut"
+          FROM "sales_return_exchange_items" srei
+          JOIN "sales_returns" sr ON sr.id = srei.sales_return_id
+          WHERE sr.user_id = ${userId} AND srei.item_id IS NOT NULL
+          GROUP BY srei.item_id
+        `),
+        db.execute(sql`
+          SELECT pri.item_id as "itemId", SUM(pri.quantity)::int as "totalPurchaseReturned"
+          FROM "purchase_return_items" pri
+          JOIN "purchase_returns" pr ON pr.id = pri.purchase_return_id
+          WHERE pr.user_id = ${userId} AND pri.item_id IS NOT NULL
+          GROUP BY pri.item_id
         `)
       ]);
 
@@ -1083,6 +1104,22 @@ export const listItems: Handler = async (c: any) => {
         if (id) stockSoldMap.set(id, Number(r.totalSold ?? r.totalsold ?? 0));
       }
 
+      const stockReturnedGoodMap = new Map<number, number>();
+      for (const r of ((stockGoodReturns.rows || stockGoodReturns) as any[])) {
+        const id = Number(r.itemId ?? r.itemid ?? r.item_id);
+        if (id) stockReturnedGoodMap.set(id, Number(r.totalReturned ?? r.totalreturned ?? 0));
+      }
+      const stockExchangeOutMap = new Map<number, number>();
+      for (const r of ((stockExchangeOut.rows || stockExchangeOut) as any[])) {
+        const id = Number(r.itemId ?? r.itemid ?? r.item_id);
+        if (id) stockExchangeOutMap.set(id, Number(r.totalExchangedOut ?? r.totalexchangedout ?? 0));
+      }
+      const stockPurchaseReturnedMap = new Map<number, number>();
+      for (const r of ((stockPurchaseReturns.rows || stockPurchaseReturns) as any[])) {
+        const id = Number(r.itemId ?? r.itemid ?? r.item_id);
+        if (id) stockPurchaseReturnedMap.set(id, Number(r.totalPurchaseReturned ?? r.totalpurchasereturned ?? 0));
+      }
+
       const allColors = await db.query.colors.findMany();
       const colorMap = new Map<number, any>();
       for (const col of allColors) {
@@ -1092,8 +1129,15 @@ export const listItems: Handler = async (c: any) => {
       enriched = list.map((it: any) => {
         const itemId = Number(it.id);
         const hasPurchases = stockPurchasedMap.has(itemId);
-        const calculatedStock = hasPurchases
-          ? Math.max(0, (stockPurchasedMap.get(itemId) || 0) - (stockSoldMap.get(itemId) || 0))
+        const hasMovement = hasPurchases || stockSoldMap.has(itemId) || stockReturnedGoodMap.has(itemId) || stockExchangeOutMap.has(itemId) || stockPurchaseReturnedMap.has(itemId);
+        const calculatedStock = hasMovement
+          ? Math.max(0,
+              (stockPurchasedMap.get(itemId) || 0)
+              - (stockSoldMap.get(itemId) || 0)
+              + (stockReturnedGoodMap.get(itemId) || 0)
+              - (stockExchangeOutMap.get(itemId) || 0)
+              - (stockPurchaseReturnedMap.get(itemId) || 0)
+            )
           : Number(it.stockQuantity || 0);
         const lp = lpMap.get(Number(it.id));
         const pr = priceMap.get(Number(it.id));
@@ -1188,28 +1232,90 @@ export const listItems: Handler = async (c: any) => {
       const vsRowsRes = await db.execute(sql`
         SELECT
           si."item_id" AS item_id,
+          COALESCE(NULLIF(si."size_id", 0), 0)::int AS size_id,
+          COALESCE(NULLIF(si."color_id", 0), 0)::int AS color_id,
           LOWER(TRIM(COALESCE(si."size_name", ''))) AS size_name,
           LOWER(TRIM(COALESCE(si."color_name", ''))) AS color_name,
           COALESCE(SUM(si."quantity"), 0)::int AS sold_qty
         FROM "sale_items" si
         INNER JOIN "sales" s ON s."id" = si."sale_id"
-        WHERE s."user_id" = ${userId} AND si."item_id" IS NOT NULL
-        GROUP BY si."item_id", LOWER(TRIM(COALESCE(si."size_name", ''))), LOWER(TRIM(COALESCE(si."color_name", '')))
+        WHERE s."user_id" = ${userId} AND s."status" != 'draft' AND si."item_id" IS NOT NULL
+        GROUP BY si."item_id", COALESCE(NULLIF(si."size_id", 0), 0), COALESCE(NULLIF(si."color_id", 0), 0), LOWER(TRIM(COALESCE(si."size_name", ''))), LOWER(TRIM(COALESCE(si."color_name", '')))
       `);
+      const vrRowsRes = await db.execute(sql`
+        SELECT
+          sri."item_id" AS item_id,
+          COALESCE(NULLIF(si."size_id", 0), 0)::int AS size_id,
+          COALESCE(NULLIF(si."color_id", 0), 0)::int AS color_id,
+          LOWER(TRIM(COALESCE(si."size_name", ''))) AS size_name,
+          LOWER(TRIM(COALESCE(si."color_name", ''))) AS color_name,
+          COALESCE(SUM(sri."quantity"), 0)::int AS returned_qty
+        FROM "sales_return_items" sri
+        INNER JOIN "sales_returns" sr ON sr."id" = sri."sales_return_id"
+        LEFT JOIN "sale_items" si ON si."id" = sri."sale_item_id"
+        WHERE sr."user_id" = ${userId} AND sri."condition" = 'good' AND sri."item_id" IS NOT NULL
+        GROUP BY sri."item_id", COALESCE(NULLIF(si."size_id", 0), 0), COALESCE(NULLIF(si."color_id", 0), 0), LOWER(TRIM(COALESCE(si."size_name", ''))), LOWER(TRIM(COALESCE(si."color_name", '')))
+      `);
+      const vxRowsRes = await db.execute(sql`
+        SELECT
+          srei."item_id" AS item_id,
+          COALESCE(NULLIF(srei."size_id", 0), 0)::int AS size_id,
+          COALESCE(NULLIF(srei."color_id", 0), 0)::int AS color_id,
+          COALESCE(SUM(srei."quantity"), 0)::int AS exchanged_qty
+        FROM "sales_return_exchange_items" srei
+        INNER JOIN "sales_returns" sr ON sr."id" = srei."sales_return_id"
+        WHERE sr."user_id" = ${userId} AND srei."item_id" IS NOT NULL
+        GROUP BY srei."item_id", COALESCE(NULLIF(srei."size_id", 0), 0), COALESCE(NULLIF(srei."color_id", 0), 0)
+      `).catch(() => ({ rows: [] }));
+      const vprRowsRes = await db.execute(sql`
+        SELECT
+          pri."item_id" AS item_id,
+          COALESCE(NULLIF(pi."size_id", 0), 0)::int AS size_id,
+          COALESCE(NULLIF(pi."color_id", 0), 0)::int AS color_id,
+          COALESCE(SUM(pri."quantity"), 0)::int AS purchase_return_qty
+        FROM "purchase_return_items" pri
+        INNER JOIN "purchase_returns" pr ON pr."id" = pri."purchase_return_id"
+        LEFT JOIN "purchase_items" pi ON pi."id" = pri."purchase_item_id"
+        WHERE pr."user_id" = ${userId} AND pri."item_id" IS NOT NULL
+        GROUP BY pri."item_id", COALESCE(NULLIF(pi."size_id", 0), 0), COALESCE(NULLIF(pi."color_id", 0), 0)
+      `).catch(() => ({ rows: [] }));
       const allColorsRes = await db.execute(sql`SELECT "id", "name", "code" FROM "colors"`);
       const allSizesRes = await db.execute(sql`SELECT "id", "name" FROM "sizes"`);
 
       const vpRows = (vpRowsRes as any).rows || vpRowsRes || [];
       const vsRows = (vsRowsRes as any).rows || vsRowsRes || [];
+      const vrRows = (vrRowsRes as any).rows || vrRowsRes || [];
+      const vxRows = (vxRowsRes as any).rows || vxRowsRes || [];
+      const vprRows = (vprRowsRes as any).rows || vprRowsRes || [];
       const cMap = new Map<number, any>();
       for (const c of ((allColorsRes as any).rows || allColorsRes || [])) cMap.set(Number(c.id), c);
       const sMap = new Map<number, any>();
       for (const s of ((allSizesRes as any).rows || allSizesRes || [])) sMap.set(Number(s.id), s);
+      const sizeNameToId = new Map<string, number>();
+      for (const s of ((allSizesRes as any).rows || allSizesRes || [])) sizeNameToId.set(String(s.name || '').trim().toLowerCase(), Number(s.id));
+      const colorNameToId = new Map<string, number>();
+      for (const c of ((allColorsRes as any).rows || allColorsRes || [])) colorNameToId.set(String(c.name || '').trim().toLowerCase(), Number(c.id));
 
       const soldMap = new Map<string, number>();
+      const soldNameMap = new Map<string, number>();
       for (const r of vsRows) {
-        soldMap.set(`${r.item_id}_${r.size_name || ''}_${r.color_name || ''}`, Number(r.sold_qty || 0));
+        const sid = Number(r.size_id || 0) || (sizeNameToId.get(String(r.size_name||'').trim().toLowerCase()) || 0);
+        const cid = Number(r.color_id || 0) || (colorNameToId.get(String(r.color_name||'').trim().toLowerCase()) || 0);
+        soldMap.set(`${r.item_id}_${sid}_${cid}`, (soldMap.get(`${r.item_id}_${sid}_${cid}`) || 0) + Number(r.sold_qty || 0));
+        soldNameMap.set(`${r.item_id}_${String(r.size_name||'').trim().toLowerCase()}_${String(r.color_name||'').trim().toLowerCase()}`, (soldNameMap.get(`${r.item_id}_${String(r.size_name||'').trim().toLowerCase()}_${String(r.color_name||'').trim().toLowerCase()}`) || 0) + Number(r.sold_qty || 0));
       }
+      const retMap = new Map<string, number>();
+      const retNameMap = new Map<string, number>();
+      for (const r of vrRows) {
+        const sid = Number(r.size_id || 0) || (sizeNameToId.get(String(r.size_name||'').trim().toLowerCase()) || 0);
+        const cid = Number(r.color_id || 0) || (colorNameToId.get(String(r.color_name||'').trim().toLowerCase()) || 0);
+        retMap.set(`${r.item_id}_${sid}_${cid}`, (retMap.get(`${r.item_id}_${sid}_${cid}`) || 0) + Number(r.returned_qty || 0));
+        retNameMap.set(`${r.item_id}_${String(r.size_name||'').trim().toLowerCase()}_${String(r.color_name||'').trim().toLowerCase()}`, (retNameMap.get(`${r.item_id}_${String(r.size_name||'').trim().toLowerCase()}_${String(r.color_name||'').trim().toLowerCase()}`) || 0) + Number(r.returned_qty || 0));
+      }
+      const exchMap = new Map<string, number>();
+      for (const r of vxRows) { const sid=Number(r.size_id||0); const cid=Number(r.color_id||0); exchMap.set(`${r.item_id}_${sid}_${cid}`, (exchMap.get(`${r.item_id}_${sid}_${cid}`)||0)+Number(r.exchanged_qty||0)); }
+      const pretMap = new Map<string, number>();
+      for (const r of vprRows) { const sid=Number(r.size_id||0); const cid=Number(r.color_id||0); pretMap.set(`${r.item_id}_${sid}_${cid}`, (pretMap.get(`${r.item_id}_${sid}_${cid}`)||0)+Number(r.purchase_return_qty||0)); }
 
       const variantsByItem = new Map<number, any[]>();
       for (const r of vpRows) {
@@ -1232,14 +1338,21 @@ export const listItems: Handler = async (c: any) => {
           const sizeObj = sid > 0 && sMap.has(sid) ? sMap.get(sid) : it.size;
           const sKey = String(sizeObj?.name || "").trim().toLowerCase();
           const cKey = String(colorObj?.name || "").trim().toLowerCase();
-          const sold = soldMap.get(`${it.id}_${sKey}_${cKey}`) || 0;
-          const vStock = Math.max(0, Number(v.purchased_qty || 0) - sold);
+          const idKey = `${it.id}_${sid}_${cid}`;
+          const nameKey = `${it.id}_${sKey}_${cKey}`;
+          const sold = (soldMap.get(idKey) || 0) + ((sid===0&&cid===0) ? 0 : 0);
+          const soldFallback = sold > 0 ? sold : (soldNameMap.get(nameKey) || 0);
+          const returned = (retMap.get(idKey) || 0) || (retNameMap.get(nameKey) || 0);
+          const exchangedOut = exchMap.get(idKey) || 0;
+          const purchaseReturned = pretMap.get(idKey) || 0;
+          const vStock = Math.max(0, Number(v.purchased_qty || 0) - soldFallback + returned - exchangedOut - purchaseReturned);
           const baseBarcode = it.barcode || `${Number(it.id).toString(16).toUpperCase().padStart(4, "0")}-6C1`;
-          const colorHex = cid > 0 ? `-${cid.toString(16).toUpperCase().padStart(2, "0")}` : "";
-          const variantBarcode = `${baseBarcode}${colorHex}`;
+          const colorHex = cid > 0 ? `-C${cid.toString(16).toUpperCase().padStart(2, "0")}` : "";
+          const sizeHex = sid > 0 ? `-S${sid.toString(16).toUpperCase().padStart(2, "0")}` : "";
+          const variantBarcode = `${baseBarcode}${sizeHex}${colorHex}`;
           expanded.push({
             ...it,
-            variantKey: `${it.id}_${sid}_${cid}`,
+            variantKey: idKey,
             sizeId: sid || it.sizeId,
             size: sizeObj ? { id: sizeObj.id, name: sizeObj.name } : it.size,
             colorId: cid || it.colorId,
@@ -1929,7 +2042,7 @@ export const createPurchase: Handler = async (c: any) => {
 
     for (const item of rawItems) {
       const qty = Math.max(1, Number(item.quantity) || 1);
-      const unit = Number(item.unitPrice) || 0;
+      const unit = Math.max(0, Number(item.unitPrice) || 0);
       const vatRate = Math.max(0, Number(item.vatRate) || 0);
 
       let unitWithVat = 0;
@@ -1941,22 +2054,15 @@ export const createPurchase: Handler = async (c: any) => {
       if (vatMode === "incl") {
         unitWithVat = unit;
         totalWithVat = Number((qty * unitWithVat).toFixed(2));
-        unitExclVat = vatRate > 0 ? Number((unit / (1 + vatRate / 100)).toFixed(2)) : unit;
+        unitExclVat = vatRate > 0 ? Number((unit / (1 + vatRate / 100)).toFixed(6)) : unit;
         totalExclVat = Number((qty * unitExclVat).toFixed(2));
         vatAmount = Number((totalWithVat - totalExclVat).toFixed(2));
       } else {
         unitExclVat = unit;
         totalExclVat = Number((qty * unitExclVat).toFixed(2));
-        unitWithVat = Number((unit * (1 + vatRate / 100)).toFixed(2));
+        unitWithVat = vatRate > 0 ? Number((unit * (1 + vatRate / 100)).toFixed(6)) : unit;
         totalWithVat = Number((qty * unitWithVat).toFixed(2));
         vatAmount = Number((totalWithVat - totalExclVat).toFixed(2));
-      }
-
-      if (item.unitPriceExclVat !== undefined && Number(item.unitPriceExclVat) > 0) {
-        unitExclVat = Number(item.unitPriceExclVat);
-      }
-      if (item.unitPriceWithVat !== undefined && Number(item.unitPriceWithVat) > 0) {
-        unitWithVat = Number(item.unitPriceWithVat);
       }
 
       item._computed = {
@@ -1972,7 +2078,9 @@ export const createPurchase: Handler = async (c: any) => {
       totalVatAmount += vatAmount;
     }
 
-    const totalAmount = Math.max(0, itemsAmount - discountAmount);
+    // Clamp discount to subtotal so header totals and per-line landed-cost distribution reconcile.
+    const effectiveDiscountAmount = Math.min(discountAmount, itemsAmount);
+    const totalAmount = Math.max(0, itemsAmount - effectiveDiscountAmount);
     const dueAmount = Math.max(0, totalAmount - paidAmount);
 
     // 2. Insert purchase header (entry date is auto-managed by database created_at)
@@ -1989,7 +2097,7 @@ export const createPurchase: Handler = async (c: any) => {
         itemsAmount: String(itemsAmount.toFixed(2)),
         totalVatAmount: String(totalVatAmount.toFixed(2)),
         otherExpenses: String(otherExpenses.toFixed(2)),
-        discountAmount: String(discountAmount.toFixed(2)),
+        discountAmount: String(effectiveDiscountAmount.toFixed(2)),
         totalAmount: String(totalAmount.toFixed(2)),
         paidAmount: String(paidAmount.toFixed(2)),
         dueAmount: String(dueAmount.toFixed(2)),
@@ -2013,7 +2121,7 @@ export const createPurchase: Handler = async (c: any) => {
       const lineTotal = comp.totalWithVat || Math.max(0, Number(item.totalPrice) || 0);
 
       // Landed cost proportional distribution:
-      const netExtra = otherExpenses - discountAmount;
+      const netExtra = otherExpenses - effectiveDiscountAmount;
       const itemExtra = itemsAmount > 0 ? (lineTotal / itemsAmount) * netExtra : 0;
       const finalLineCost = Math.max(0, lineTotal + itemExtra);
       const unitCost = Number((finalLineCost / qty).toFixed(2));
@@ -2060,27 +2168,27 @@ export const createPurchase: Handler = async (c: any) => {
         if (
           candidate &&
           (candidate.sizeId ?? null) === (sizeId ?? null) &&
-          (candidate.colorId ?? null) === (colorId ?? null)
+          ((candidate.colorId ?? null) === (colorId ?? null) || !colorId || !candidate.colorId)
         ) {
           matchedItem = candidate;
         }
       }
 
       if (!matchedItem) {
-        // Match by explicit itemId first, or by (userId, sizeId, cleanBaseName) without splitting by colorId
-        if (itemId) {
-          const [directItem] = await db.select().from(items).where(and(eq(items.id, itemId), eq(items.userId, userId)));
-          if (directItem) {
-            matchedItem = directItem;
-          }
-        }
-        if (!matchedItem) {
-          const userItems = await db.select().from(items).where(and(
-            eq(items.userId, userId),
-            sizeId ? eq(items.sizeId, sizeId) : isNull(items.sizeId)
-          ));
-          matchedItem = userItems.find((ui) => (ui.name || "").replace(/_DGN\d+.*$/i, "").trim().toLowerCase() === cleanBaseName);
-        }
+        // Prefer exact variant match (base name + size + color). Never overwrite a different variant's identity.
+        const userItems = await db.select().from(items).where(and(
+          eq(items.userId, userId),
+          sizeId ? eq(items.sizeId, sizeId) : isNull(items.sizeId)
+        ));
+        matchedItem = userItems.find((ui) => {
+          const sameBase = (ui.name || "").replace(/_DGN\d+.*$/i, "").trim().toLowerCase() === cleanBaseName;
+          const sameColor = (ui.colorId ?? null) === (colorId ?? null);
+          return sameBase && sameColor;
+        }) || userItems.find((ui) => {
+          const sameBase = (ui.name || "").replace(/_DGN\d+.*$/i, "").trim().toLowerCase() === cleanBaseName;
+          // Fallback only when both sides have no color assigned (legacy data)
+          return sameBase && !ui.colorId && !colorId;
+        }) || null;
       }
 
       if (matchedItem) {
@@ -2099,8 +2207,8 @@ export const createPurchase: Handler = async (c: any) => {
               "purchase_price" = ${actualPurchasePrice},
               "selling_price" = ${sellingPriceVal !== "0.00" ? sellingPriceVal : (matchedItem.sellingPrice ?? "0.00")},
               "barcode" = ${canonicalBarcode},
-              "color_id" = ${colorId || matchedItem.colorId},
-              "size_id" = ${sizeId || matchedItem.sizeId},
+              "color_id" = COALESCE("color_id", ${colorId || null}),
+              "size_id" = COALESCE("size_id", ${sizeId || null}),
               "updated_at" = now()
           WHERE "id" = ${itemId} AND "user_id" = ${userId}
         `);
@@ -2257,7 +2365,7 @@ export const updatePurchase: Handler = async (c: any) => {
 
     for (const item of rawItems) {
       const qty = Math.max(1, Number(item.quantity) || 1);
-      const unit = Number(item.unitPrice) || 0;
+      const unit = Math.max(0, Number(item.unitPrice) || 0);
       const vatRate = Math.max(0, Number(item.vatRate) || 0);
 
       let unitWithVat = 0;
@@ -2269,22 +2377,15 @@ export const updatePurchase: Handler = async (c: any) => {
       if (vatMode === "incl") {
         unitWithVat = unit;
         totalWithVat = Number((qty * unitWithVat).toFixed(2));
-        unitExclVat = vatRate > 0 ? Number((unit / (1 + vatRate / 100)).toFixed(2)) : unit;
+        unitExclVat = vatRate > 0 ? Number((unit / (1 + vatRate / 100)).toFixed(6)) : unit;
         totalExclVat = Number((qty * unitExclVat).toFixed(2));
         vatAmount = Number((totalWithVat - totalExclVat).toFixed(2));
       } else {
         unitExclVat = unit;
         totalExclVat = Number((qty * unitExclVat).toFixed(2));
-        unitWithVat = Number((unit * (1 + vatRate / 100)).toFixed(2));
+        unitWithVat = vatRate > 0 ? Number((unit * (1 + vatRate / 100)).toFixed(6)) : unit;
         totalWithVat = Number((qty * unitWithVat).toFixed(2));
         vatAmount = Number((totalWithVat - totalExclVat).toFixed(2));
-      }
-
-      if (item.unitPriceExclVat !== undefined && Number(item.unitPriceExclVat) > 0) {
-        unitExclVat = Number(item.unitPriceExclVat);
-      }
-      if (item.unitPriceWithVat !== undefined && Number(item.unitPriceWithVat) > 0) {
-        unitWithVat = Number(item.unitPriceWithVat);
       }
 
       item._computed = {
@@ -2300,7 +2401,8 @@ export const updatePurchase: Handler = async (c: any) => {
       totalVatAmount += vatAmount;
     }
 
-    const totalAmount = Math.max(0, itemsAmount - discountAmount);
+    const effectiveDiscountAmount = Math.min(discountAmount, itemsAmount);
+    const totalAmount = Math.max(0, itemsAmount - effectiveDiscountAmount);
     const dueAmount = Math.max(0, totalAmount - paidAmount);
 
     // Update purchase header
@@ -2316,7 +2418,7 @@ export const updatePurchase: Handler = async (c: any) => {
         itemsAmount: String(itemsAmount.toFixed(2)),
         totalVatAmount: String(totalVatAmount.toFixed(2)),
         otherExpenses: String(otherExpenses.toFixed(2)),
-        discountAmount: String(discountAmount.toFixed(2)),
+        discountAmount: String(effectiveDiscountAmount.toFixed(2)),
         totalAmount: String(totalAmount.toFixed(2)),
         paidAmount: String(paidAmount.toFixed(2)),
         dueAmount: String(dueAmount.toFixed(2)),
@@ -2341,7 +2443,7 @@ export const updatePurchase: Handler = async (c: any) => {
       const comp = item._computed || {};
       const lineTotal = comp.totalWithVat || Math.max(0, Number(item.totalPrice) || 0);
 
-      const netExtra = otherExpenses - discountAmount;
+      const netExtra = otherExpenses - effectiveDiscountAmount;
       const itemExtra = itemsAmount > 0 ? (lineTotal / itemsAmount) * netExtra : 0;
       const finalLineCost = Math.max(0, lineTotal + itemExtra);
       const unitCost = Number((finalLineCost / qty).toFixed(2));
@@ -2383,12 +2485,20 @@ export const updatePurchase: Handler = async (c: any) => {
       if (itemId) {
         let actualItemId = itemId;
         const [existingItem] = await db.select().from(items).where(and(eq(items.id, itemId), eq(items.userId, userId)));
-        if (existingItem && existingItem.sizeId !== sizeId && sizeId) {
-          const existingBaseName = (existingItem.name || "").replace(/_DGN\d+.*$/i, "").trim().toLowerCase();
-          const userItems = await db.select().from(items).where(and(eq(items.userId, userId), eq(items.sizeId, sizeId)));
-          const matchingItem = userItems.find((ui) => (ui.name || "").replace(/_DGN\d+.*$/i, "").trim().toLowerCase() === existingBaseName);
-          if (matchingItem) {
-            actualItemId = matchingItem.id;
+        if (existingItem) {
+          const sizeMatches = (existingItem.sizeId ?? null) === (sizeId ?? null);
+          const colorMatches = (existingItem.colorId ?? null) === (colorId ?? null) || !colorId || !existingItem.colorId;
+          if (!(sizeMatches && colorMatches)) {
+            const existingBaseName = (existingItem.name || "").replace(/_DGN\d+.*$/i, "").trim().toLowerCase();
+            const userItems = await db.select().from(items).where(and(eq(items.userId, userId), sizeId ? eq(items.sizeId, sizeId) : isNull(items.sizeId)));
+            const matchingItem = userItems.find((ui) => {
+              const sameBase = (ui.name || "").replace(/_DGN\d+.*$/i, "").trim().toLowerCase() === existingBaseName;
+              return sameBase && ((ui.colorId ?? null) === (colorId ?? null));
+            }) || userItems.find((ui) => {
+              const sameBase = (ui.name || "").replace(/_DGN\d+.*$/i, "").trim().toLowerCase() === existingBaseName;
+              return sameBase && !ui.colorId && !colorId;
+            });
+            if (matchingItem) actualItemId = matchingItem.id;
           }
         }
         itemId = actualItemId;
@@ -2400,18 +2510,24 @@ export const updatePurchase: Handler = async (c: any) => {
               ? itemToUpdate.barcode
               : `${Number(itemToUpdate.id).toString(16).toUpperCase().padStart(4, "0")}-${yearDigit}${monthHex}1`;
           const colorHex = colorId ? `-${Number(colorId).toString(16).toUpperCase().padStart(2, "0")}` : "";
-        code = `${canonicalBarcode}${colorHex}`;
+          code = `${canonicalBarcode}${colorHex}`;
           await db.execute(sql`
             UPDATE "items"
             SET "stock_quantity" = "stock_quantity" + ${qty},
                 "purchase_price" = ${String(unitCost)},
                 "selling_price" = ${sellingPriceVal},
                 "barcode" = ${canonicalBarcode},
+                "color_id" = COALESCE("color_id", ${colorId || null}),
+                "size_id" = COALESCE("size_id", ${sizeId || null}),
                 "updated_at" = now()
             WHERE "id" = ${itemId} AND "user_id" = ${userId}
           `);
+        } else {
+          // Stale itemId: create a new variant instead of inserting a broken FK.
+          itemId = null;
         }
-      } else {
+      }
+      if (!itemId) {
         const [newItem] = await db
           .insert(items)
           .values({
@@ -2762,7 +2878,9 @@ export const saveItemPricing: Handler = async (c: any) => {
       .limit(1);
 
     const challanDate = body.challanDate || latestPurchase?.challanDate || null;
-    const purchasePrice = latestPurchase?.unitPriceWithVat ? String(Number(latestPurchase.unitPriceWithVat).toFixed(2)) : (latestPurchase?.unitPriceExclVat ? String(Number(latestPurchase.unitPriceExclVat).toFixed(2)) : (item.purchasePrice || "0"));
+    const purchasePrice = latestPurchase?.unitCost !== undefined && latestPurchase?.unitCost !== null
+      ? String(Number(latestPurchase.unitCost).toFixed(2))
+      : String(Number(item.purchasePrice || 0).toFixed(2));
 
     // রেট কার্যকর করার তারিখ: চালান তারিখের সাথে স্বয়ংক্রিয় সমন্বয় (ইউজার যাতে কোনো বাধার সম্মুখীন না হন)
     let finalEffectiveDate = effectiveDate;
@@ -3105,19 +3223,55 @@ export const createSale: Handler = async (c: any) => {
       }
     }
     const saleDate = body.saleDate || `${now.getFullYear()}-${mm}-${dd}`;
-    const subtotal = Math.max(0, Number(body.subtotal) || 0);
-    const discountAmount = Math.max(0, Number(body.discountAmount) || 0);
-    const vatAmount = Math.max(0, Number(body.vatAmount) || 0);
-    const totalAmount = Math.max(0, Number(body.totalAmount) || Math.max(0, subtotal - discountAmount + vatAmount));
-    const paidAmount = Math.max(0, Number(body.paidAmount) || 0);
-    const changeAmount = Math.max(0, Number(body.changeAmount) || (paidAmount > totalAmount ? paidAmount - totalAmount : 0));
-    const dueAmount = Math.max(0, Number(body.dueAmount) || (totalAmount > paidAmount ? totalAmount - paidAmount : 0));
     const paymentMethod = body.paymentMethod || "cash";
     const transactionId = (body.transactionId || "").trim();
     const vatMode = (body.vatMode === "exclusive" ? "exclusive" : "inclusive");
     const isDraft = body.isDraft === true || body.status === "draft";
-    const status = isDraft ? "draft" : (dueAmount > 0 ? (paidAmount > 0 ? "partial" : "due") : "completed");
     const notes = body.notes || "";
+
+    // Server-side line computation (do not trust client totals)
+    let subtotal = 0;
+    let totalVatAmountCalc = 0;
+    let totalLineAmount = 0;
+    const computedLines: any[] = [];
+    for (const item of rawItems) {
+      const qty = Math.max(1, Number(item.quantity) || 1);
+      const unitPrice = Math.max(0, Number(item.unitPrice) || 0);
+      const unitCost = Math.max(0, Number(item.unitCost) || 0);
+      const lineDiscount = Math.max(0, Number(item.discountAmount) || 0);
+      let vatRate = Number(item.vatRate || 0);
+      if (item.itemId && (item.vatRate === undefined || item.vatRate === null)) {
+        const [latestPricing] = await db
+          .select({ vatRate: itemPricings.vatRate })
+          .from(itemPricings)
+          .where(and(eq(itemPricings.userId, userId), eq(itemPricings.itemId, Number(item.itemId))))
+          .orderBy(desc(itemPricings.id))
+          .limit(1);
+        if (latestPricing && latestPricing.vatRate !== null) vatRate = Number(latestPricing.vatRate);
+      }
+      const base = Math.max(0, unitPrice * qty - lineDiscount);
+      let lineVatAmount = 0;
+      let lineTotalPrice = 0;
+      if (vatMode === "inclusive") {
+        lineVatAmount = vatRate > 0 ? Number((base - (base / (1 + vatRate / 100))).toFixed(2)) : 0;
+        lineTotalPrice = Number(base.toFixed(2));
+      } else {
+        lineVatAmount = vatRate > 0 ? Number((base * (vatRate / 100)).toFixed(2)) : 0;
+        lineTotalPrice = Number((base + lineVatAmount).toFixed(2));
+      }
+      subtotal += base;
+      totalVatAmountCalc += lineVatAmount;
+      totalLineAmount += lineTotalPrice;
+      computedLines.push({ ...item, qty, unitPrice, unitCost, lineDiscount, vatRate, lineVatAmount, lineTotalPrice });
+    }
+    const discountAmount = Math.min(Math.max(0, Number(body.discountAmount) || 0), totalLineAmount);
+    const vatAmount = Number(totalVatAmountCalc.toFixed(2));
+    const totalAmount = Math.max(0, Number((totalLineAmount - discountAmount).toFixed(2)));
+    const paidAmount = Math.max(0, Number(body.paidAmount) || 0);
+    const changeAmount = Math.max(0, paidAmount > totalAmount ? Number((paidAmount - totalAmount).toFixed(2)) : 0);
+    const retainedPaid = Math.min(paidAmount, totalAmount);
+    const dueAmount = Math.max(0, Number((totalAmount - retainedPaid).toFixed(2)));
+    const status = isDraft ? "draft" : (dueAmount > 0 ? (retainedPaid > 0 ? "partial" : "due") : "completed");
 
     // 3. Insert Sale Header
     const [createdSale] = await db
@@ -3148,39 +3302,30 @@ export const createSale: Handler = async (c: any) => {
 
     // 4. Insert Sale Items and Deduct Stock Quantity
     const createdSaleItems = [];
-    for (const item of rawItems) {
-      const qty = Math.max(1, Number(item.quantity) || 1);
-      const unitPrice = Math.max(0, Number(item.unitPrice) || 0);
-      const unitCost = Math.max(0, Number(item.unitCost) || 0);
-      const lineDiscount = Math.max(0, Number(item.discountAmount) || 0);
+    for (const item of computedLines) {
+      const qty = item.qty;
+      const unitPrice = item.unitPrice;
+      const unitCost = item.unitCost;
+      const lineDiscount = item.lineDiscount;
+      const vatRate = item.vatRate;
+      const lineVatAmount = item.lineVatAmount;
+      const lineTotalPrice = item.lineTotalPrice;
+      const sizeId = item.sizeId ? Number(item.sizeId) : (item.size?.id ? Number(item.size.id) : null);
+      const colorId = item.colorId ? Number(item.colorId) : (item.color?.id ? Number(item.color.id) : null);
 
-      // Fetch latest vatRate from item_pricings if not supplied
-      let vatRate = Number(item.vatRate || 0);
-      if (item.itemId && (item.vatRate === undefined || item.vatRate === null)) {
-        const [latestPricing] = await db
-          .select({ vatRate: itemPricings.vatRate })
-          .from(itemPricings)
-          .where(and(eq(itemPricings.userId, userId), eq(itemPricings.itemId, Number(item.itemId))))
-          .orderBy(desc(itemPricings.id))
-          .limit(1);
-        if (latestPricing && latestPricing.vatRate !== null) {
-          vatRate = Number(latestPricing.vatRate);
+      if (!isDraft && item.itemId) {
+        // Stock guard: prevent oversell
+        const updated = await db.execute(sql`
+          UPDATE "items"
+          SET "stock_quantity" = "stock_quantity" - ${qty},
+              "updated_at" = now()
+          WHERE "id" = ${Number(item.itemId)} AND "user_id" = ${userId} AND "stock_quantity" >= ${qty}
+          RETURNING "id"
+        `);
+        const updatedRows = (updated as any).rows || updated;
+        if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
+          throw new Error(`INSUFFICIENT_STOCK:${item.name || item.itemId}`);
         }
-      }
-
-      // Calculate VAT according to vatMode (inclusive vs exclusive)
-      const base = Math.max(0, unitPrice * qty - lineDiscount);
-      let lineVatAmount = 0;
-      let lineTotalPrice = 0;
-
-      if (vatMode === "inclusive") {
-        // Price includes VAT: VAT is already inside base amount
-        lineVatAmount = vatRate > 0 ? Number((base - (base / (1 + vatRate / 100))).toFixed(2)) : 0;
-        lineTotalPrice = Number(base.toFixed(2));
-      } else {
-        // Price excludes VAT: VAT is added on top of base amount
-        lineVatAmount = vatRate > 0 ? Number((base * (vatRate / 100)).toFixed(2)) : 0;
-        lineTotalPrice = Number((base + lineVatAmount).toFixed(2));
       }
 
       const [sItem] = await db
@@ -3189,9 +3334,11 @@ export const createSale: Handler = async (c: any) => {
           saleId: createdSale.id,
           itemId: item.itemId ? Number(item.itemId) : null,
           barcode: item.barcode || null,
-          name: item.name || "নামহীন পণ্য",
+          name: item.name || "Item",
           categoryName: item.categoryName || item.category?.name || null,
           brandName: item.brandName || item.brand?.name || null,
+          sizeId,
+          colorId,
           sizeName: item.sizeName || item.size?.name || null,
           colorName: item.colorName || item.color?.name || null,
           quantity: qty,
@@ -3205,21 +3352,13 @@ export const createSale: Handler = async (c: any) => {
         .returning();
 
       createdSaleItems.push(sItem);
-
-      // Deduct stock quantity in items table only if not draft
-      if (!isDraft && item.itemId) {
-        await db.execute(sql`
-          UPDATE "items"
-          SET "stock_quantity" = GREATEST(0, "stock_quantity" - ${qty}),
-              "updated_at" = now()
-          WHERE "id" = ${Number(item.itemId)} AND "user_id" = ${userId}
-        `);
-      }
     }
+
+        broadcast("catalog.updated", { entity: "sale", userId }, { all: true, rooms: ["catalog"] });
 
     return c.json(
       {
-        message: isDraft ? "বিক্রয় চালান ড্রাফট হিসেবে সংরক্ষিত হয়েছে" : "পণ্য বিক্রয় সফলভাবে সম্পন্ন হয়েছে",
+        message: isDraft ? "Sale draft saved" : "Sale saved",
         data: {
           ...createdSale,
           items: createdSaleItems
@@ -3227,19 +3366,23 @@ export const createSale: Handler = async (c: any) => {
       },
       HttpStatusCodes.CREATED
     );
-  } catch (error) {
+  } catch (error: any) {
     console.error("Create sale error:", error);
-    return c.json({ message: "বিক্রয় সম্পন্ন করতে ব্যর্থ হয়েছে" }, HttpStatusCodes.INTERNAL_SERVER_ERROR);
+    if (String(error?.message || "").startsWith("INSUFFICIENT_STOCK:")) {
+      const item = String(error.message).split(":").slice(1).join(":");
+      return c.json({ message: `Insufficient stock for ${item}` }, HttpStatusCodes.BAD_REQUEST);
+    }
+    return c.json({ message: "Failed to create sale" }, HttpStatusCodes.INTERNAL_SERVER_ERROR);
   }
 };
 
 export const deleteSale: Handler = async (c: any) => {
   await ensureInventoryTables();
   const userId = getUserId(c);
-  if (!userId) return c.json({ message: "অননুমোদিত অ্যাক্সেস" }, HttpStatusCodes.UNAUTHORIZED);
+  if (!userId) return c.json({ message: "Unauthorized" }, HttpStatusCodes.UNAUTHORIZED);
 
   const id = Number(c.req.param("id"));
-  if (!id) return c.json({ message: "আইডি পাওয়া যায়নি" }, HttpStatusCodes.BAD_REQUEST);
+  if (!id) return c.json({ message: "Invalid sale id" }, HttpStatusCodes.BAD_REQUEST);
 
   try {
     const sale = await db.query.sales.findFirst({
@@ -3248,7 +3391,14 @@ export const deleteSale: Handler = async (c: any) => {
     });
 
     if (!sale) {
-      return c.json({ message: "বিক্রয় রেকর্ড পাওয়া যায়নি" }, HttpStatusCodes.NOT_FOUND);
+      return c.json({ message: "Sale not found" }, HttpStatusCodes.NOT_FOUND);
+    }
+
+    // Guard: do not delete a sale that already has returns (would orphan accounting/stock history)
+    const existingReturn = await db.execute(sql`SELECT id FROM "sales_returns" WHERE "sale_id" = ${id} AND "user_id" = ${userId} LIMIT 1`);
+    const existingReturnRows = (existingReturn as any).rows || existingReturn;
+    if (Array.isArray(existingReturnRows) && existingReturnRows.length > 0) {
+      return c.json({ message: "Cannot delete a sale that has returns. Delete/adjust returns first." }, HttpStatusCodes.BAD_REQUEST);
     }
 
     // Restore stock quantities only if not draft
@@ -3266,15 +3416,14 @@ export const deleteSale: Handler = async (c: any) => {
     }
 
     await db.delete(sales).where(eq(sales.id, id));
+    broadcast("catalog.updated", { entity: "sale", userId }, { all: true, rooms: ["catalog"] });
 
-    return c.json({ message: "বিক্রয় চালান সফলভাবে মুছে ফেলা হয়েছে", data: { id } }, HttpStatusCodes.OK);
+    return c.json({ message: "Sale deleted", data: { id } }, HttpStatusCodes.OK);
   } catch (error) {
     console.error("Delete sale error:", error);
-    return c.json({ message: "বিক্রয় রেকর্ড মুছতে ব্যর্থ হয়েছে" }, HttpStatusCodes.INTERNAL_SERVER_ERROR);
+    return c.json({ message: "Failed to delete sale" }, HttpStatusCodes.INTERNAL_SERVER_ERROR);
   }
 };
-
-
 
 export const updateSale: Handler = async (c: any) => {
   await ensureInventoryTables();
@@ -3291,7 +3440,14 @@ export const updateSale: Handler = async (c: any) => {
     });
 
     if (!existing) {
-      return c.json({ message: "বিক্রয় চালানটি খুঁজে পাওয়া যায়নি" }, HttpStatusCodes.NOT_FOUND);
+      return c.json({ message: "Sale not found" }, HttpStatusCodes.NOT_FOUND);
+    }
+
+    // Guard: block editing a sale that already has returns (prevents stock/accounting corruption)
+    const existingReturn = await db.execute(sql`SELECT id FROM "sales_returns" WHERE "sale_id" = ${saleId} AND "user_id" = ${userId} LIMIT 1`);
+    const existingReturnRows = (existingReturn as any).rows || existingReturn;
+    if (Array.isArray(existingReturnRows) && existingReturnRows.length > 0) {
+      return c.json({ message: "Cannot edit a sale that has returns. Delete/adjust returns first." }, HttpStatusCodes.BAD_REQUEST);
     }
 
     const body = await c.req.json();
@@ -3350,18 +3506,53 @@ export const updateSale: Handler = async (c: any) => {
       }
     }
 
-    const subtotal = Math.max(0, Number(body.subtotal) || 0);
-    const discountAmount = Math.max(0, Number(body.discountAmount) || 0);
-    const vatAmount = Math.max(0, Number(body.vatAmount) || 0);
-    const totalAmount = Math.max(0, Number(body.totalAmount) || Math.max(0, subtotal - discountAmount + vatAmount));
+    // Server-side line computation (do not trust client totals)
+    const vatMode = body.vatMode === "exclusive" ? "exclusive" : "inclusive";
+    let subtotal = 0;
+    let totalVatAmountCalc = 0;
+    let totalLineAmount = 0;
+    const computedLines: any[] = [];
+    for (const item of rawItems) {
+      const qty = Math.max(1, Number(item.quantity) || 1);
+      const unitPrice = Math.max(0, Number(item.unitPrice) || 0);
+      const unitCost = Math.max(0, Number(item.unitCost) || 0);
+      const lineDiscount = Math.max(0, Number(item.discountAmount) || 0);
+      let vatRate = Number(item.vatRate || 0);
+      if (item.itemId && (item.vatRate === undefined || item.vatRate === null)) {
+        const [latestPricing] = await db
+          .select({ vatRate: itemPricings.vatRate })
+          .from(itemPricings)
+          .where(and(eq(itemPricings.userId, userId), eq(itemPricings.itemId, Number(item.itemId))))
+          .orderBy(desc(itemPricings.id))
+          .limit(1);
+        if (latestPricing && latestPricing.vatRate !== null) vatRate = Number(latestPricing.vatRate);
+      }
+      const base = Math.max(0, unitPrice * qty - lineDiscount);
+      let lineVatAmount = 0;
+      let lineTotalPrice = 0;
+      if (vatMode === "inclusive") {
+        lineVatAmount = vatRate > 0 ? Number((base - (base / (1 + vatRate / 100))).toFixed(2)) : 0;
+        lineTotalPrice = Number(base.toFixed(2));
+      } else {
+        lineVatAmount = vatRate > 0 ? Number((base * (vatRate / 100)).toFixed(2)) : 0;
+        lineTotalPrice = Number((base + lineVatAmount).toFixed(2));
+      }
+      subtotal += base;
+      totalVatAmountCalc += lineVatAmount;
+      totalLineAmount += lineTotalPrice;
+      computedLines.push({ ...item, qty, unitPrice, unitCost, lineDiscount, vatRate, lineVatAmount, lineTotalPrice });
+    }
+    const discountAmount = Math.min(Math.max(0, Number(body.discountAmount) || 0), totalLineAmount);
+    const vatAmount = Number(totalVatAmountCalc.toFixed(2));
+    const totalAmount = Math.max(0, Number((totalLineAmount - discountAmount).toFixed(2)));
     const paidAmount = Math.max(0, Number(body.paidAmount) || 0);
-    const changeAmount = Math.max(0, Number(body.changeAmount) || (paidAmount > totalAmount ? paidAmount - totalAmount : 0));
-    const dueAmount = Math.max(0, Number(body.dueAmount) || (totalAmount > paidAmount ? totalAmount - paidAmount : 0));
+    const changeAmount = Math.max(0, paidAmount > totalAmount ? Number((paidAmount - totalAmount).toFixed(2)) : 0);
+    const retainedPaid = Math.min(paidAmount, totalAmount);
+    const dueAmount = Math.max(0, Number((totalAmount - retainedPaid).toFixed(2)));
     const paymentMethod = body.paymentMethod || existing.paymentMethod || "cash";
     const transactionId = (body.transactionId || "").trim();
-    const vatMode = body.vatMode === "exclusive" ? "exclusive" : "inclusive";
     const isDraft = body.isDraft === true || body.status === "draft";
-    const status = isDraft ? "draft" : (dueAmount > 0 ? (paidAmount > 0 ? "partial" : "due") : "completed");
+    const status = isDraft ? "draft" : (dueAmount > 0 ? (retainedPaid > 0 ? "partial" : "due") : "completed");
     const notes = body.notes || "";
 
     // 4. Update sale header
@@ -3391,35 +3582,29 @@ export const updateSale: Handler = async (c: any) => {
 
     // 5. Insert updated sale items and deduct stock
     const createdSaleItems = [];
-    for (const item of rawItems) {
-      const qty = Math.max(1, Number(item.quantity) || 1);
-      const unitPrice = Math.max(0, Number(item.unitPrice) || 0);
-      const unitCost = Math.max(0, Number(item.unitCost) || 0);
-      const lineDiscount = Math.max(0, Number(item.discountAmount) || 0);
+    for (const item of computedLines) {
+      const qty = item.qty;
+      const unitPrice = item.unitPrice;
+      const unitCost = item.unitCost;
+      const lineDiscount = item.lineDiscount;
+      const vatRate = item.vatRate;
+      const lineVatAmount = item.lineVatAmount;
+      const lineTotalPrice = item.lineTotalPrice;
+      const sizeId = item.sizeId ? Number(item.sizeId) : (item.size?.id ? Number(item.size.id) : null);
+      const colorId = item.colorId ? Number(item.colorId) : (item.color?.id ? Number(item.color.id) : null);
 
-      let vatRate = Number(item.vatRate || 0);
-      if (item.itemId && (item.vatRate === undefined || item.vatRate === null)) {
-        const [latestPricing] = await db
-          .select({ vatRate: itemPricings.vatRate })
-          .from(itemPricings)
-          .where(and(eq(itemPricings.userId, userId), eq(itemPricings.itemId, Number(item.itemId))))
-          .orderBy(desc(itemPricings.id))
-          .limit(1);
-        if (latestPricing && latestPricing.vatRate !== null) {
-          vatRate = Number(latestPricing.vatRate);
+      if (!isDraft && item.itemId) {
+        const updated = await db.execute(sql`
+          UPDATE "items"
+          SET "stock_quantity" = "stock_quantity" - ${qty},
+              "updated_at" = now()
+          WHERE "id" = ${Number(item.itemId)} AND "user_id" = ${userId} AND "stock_quantity" >= ${qty}
+          RETURNING "id"
+        `);
+        const updatedRows = (updated as any).rows || updated;
+        if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
+          throw new Error(`INSUFFICIENT_STOCK:${item.name || item.itemId}`);
         }
-      }
-
-      const base = Math.max(0, unitPrice * qty - lineDiscount);
-      let lineVatAmount = 0;
-      let lineTotalPrice = 0;
-
-      if (vatMode === "inclusive") {
-        lineVatAmount = vatRate > 0 ? Number((base - (base / (1 + vatRate / 100))).toFixed(2)) : 0;
-        lineTotalPrice = Number(base.toFixed(2));
-      } else {
-        lineVatAmount = vatRate > 0 ? Number((base * (vatRate / 100)).toFixed(2)) : 0;
-        lineTotalPrice = Number((base + lineVatAmount).toFixed(2));
       }
 
       const [sItem] = await db
@@ -3428,9 +3613,11 @@ export const updateSale: Handler = async (c: any) => {
           saleId: updatedSale.id,
           itemId: item.itemId ? Number(item.itemId) : null,
           barcode: item.barcode || null,
-          name: item.name || "নামহীন পণ্য",
+          name: item.name || "Item",
           categoryName: item.categoryName || item.category?.name || null,
           brandName: item.brandName || item.brand?.name || null,
+          sizeId,
+          colorId,
           sizeName: item.sizeName || item.size?.name || null,
           colorName: item.colorName || item.color?.name || null,
           quantity: qty,
@@ -3444,18 +3631,11 @@ export const updateSale: Handler = async (c: any) => {
         .returning();
 
       createdSaleItems.push(sItem);
-
-      if (!isDraft && item.itemId) {
-        await db.execute(sql`
-          UPDATE "items"
-          SET "stock_quantity" = GREATEST(0, "stock_quantity" - ${qty}),
-              "updated_at" = now()
-          WHERE "id" = ${Number(item.itemId)} AND "user_id" = ${userId}
-        `);
-      }
     }
 
-    return c.json(
+    broadcast("catalog.updated", { entity: "sale", userId }, { all: true, rooms: ["catalog"] });
+
+return c.json(
       {
         message: "বিক্রয় চালান সফলভাবে আপডেট করা হয়েছে",
         data: {
@@ -3467,6 +3647,10 @@ export const updateSale: Handler = async (c: any) => {
     );
   } catch (error: any) {
     console.error("Update sale error:", error);
+    if (String(error?.message || "").startsWith("INSUFFICIENT_STOCK:")) {
+      const item = String(error.message).split(":").slice(1).join(":");
+      return c.json({ message: `Insufficient stock for ${item}` }, HttpStatusCodes.BAD_REQUEST);
+    }
     const detail = error?.message ? `: ${error.message}` : "";
     return c.json({ message: `বিক্রয় আপডেট করতে ব্যর্থ হয়েছে${detail}` }, HttpStatusCodes.INTERNAL_SERVER_ERROR);
   }

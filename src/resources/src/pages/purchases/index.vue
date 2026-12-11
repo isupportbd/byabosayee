@@ -2978,7 +2978,15 @@ function editPurchase(p: any) {
         matchedItemId = match.id;
       }
     }
-    const unitPrice = Number(it.unitPriceExclVat || it.unitPrice || it.unitPriceWithVat || it.unitCost || 0);
+    const qty = Math.max(1, Number(it.quantity) || 1);
+    const savedVatMode = ((p.vatMode || "excl") as string).trim().toLowerCase() === "incl" ? "incl" : "excl";
+    const savedUnitExcl = Number(it.unitPriceExclVat ?? 0);
+    const savedUnitIncl = Number(it.unitPriceWithVat ?? 0);
+    // Preserve the original entered unit price based on the purchase VAT mode.
+    // (Frontend/backend interpret unitPrice as VAT-incl when mode=incl, else VAT-excl.)
+    const unitPrice = savedVatMode === "incl"
+      ? (savedUnitIncl > 0 ? savedUnitIncl : (savedUnitExcl > 0 ? Number((savedUnitExcl * (1 + (Number(it.vatRate) || 0) / 100)).toFixed(2)) : Number(it.unitCost || 0)))
+      : (savedUnitExcl > 0 ? savedUnitExcl : (savedUnitIncl > 0 ? savedUnitIncl : Number(it.unitCost || 0)));
     return {
       itemId: matchedItemId,
       categoryId: it.categoryId || "",
@@ -2989,12 +2997,12 @@ function editPurchase(p: any) {
       unitId: it.unitId || "",
       name: it.name || "",
       code: it.code || "",
-      quantity: Number(it.quantity) || 1,
+      quantity: qty,
       unitPrice,
       totalPrice: Number(it.totalPrice) || 0,
       sellingPrice: it.sellingPrice !== undefined && it.sellingPrice !== null ? Number(it.sellingPrice) : "",
       vatRate: Number(it.vatRate) || 0,
-      unitPriceExclVat: Number(it.unitPriceExclVat) || 0
+      unitPriceExclVat: savedUnitExcl
     };
   });
 

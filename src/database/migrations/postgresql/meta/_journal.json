@@ -36,6 +36,13 @@
       "when": 1796667237696,
       "tag": "0004_hot_big_bertha",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796992388372,
+      "tag": "0005_sale_item_variant_ids",
+      "breakpoints": true
     }
   ]
 }

@@ -1998,33 +1998,16 @@ function handleBarcodeScan() {
 
   const q = query.toLowerCase();
 
-  // Search by exact barcode (Method 2, standard 14-digit, or item code)
+  // Search by exact barcode/code only (avoid ambiguous partial matches)
   const qClean = q.replace(/[^a-z0-9]/gi, "");
   const found = itemsList.value.find((it) => {
-    const barcode = (it.barcode || "").toLowerCase();
-    const barcodeClean = barcode.replace(/[^a-z0-9]/gi, "");
-    const latestBarcode = (it.latestBarcode || "").toLowerCase();
-    const latestBarcodeClean = latestBarcode.replace(/[^a-z0-9]/gi, "");
-    const code = (it.code || "").toLowerCase();
-    const codeClean = code.replace(/[^a-z0-9]/gi, "");
-
-    if (barcode === q || latestBarcode === q || code === q) return true;
-    if (barcodeClean && qClean && barcodeClean === qClean) return true;
-    if (latestBarcodeClean && qClean && latestBarcodeClean === qClean) return true;
-    if (codeClean && qClean && codeClean === qClean) return true;
-
-    // Check if q matches 4-character hex variant ID (e.g. 0009)
-    if (qClean.length >= 4 && it.id) {
-      const hexPrefix = Number(it.id).toString(16).toLowerCase().padStart(4, "0");
-      if (hexPrefix && qClean.startsWith(hexPrefix)) return true;
-    }
-
-    return (
-      (barcode && barcode.includes(q)) ||
-      (latestBarcode && latestBarcode.includes(q))
-    );
+    const candidates = [it.barcode, it.latestBarcode, it.code]
+      .map((v) => String(v || "").toLowerCase())
+      .filter(Boolean);
+    if (candidates.includes(q)) return true;
+    const cleaned = candidates.map((v) => v.replace(/[^a-z0-9]/gi, "")).filter(Boolean);
+    return !!qClean && cleaned.includes(qClean);
   });
-
   if (found) {
     if (Number(found.stockQuantity || 0) <= 0) {
       showToast(`"${cleanItemName(found.name)}" পণ্যটির পর্যাপ্ত স্টক নেই (স্টক: ০)`, "warning");
@@ -2040,31 +2023,7 @@ function handleBarcodeScan() {
     scannerQuery.value = "";
     focusBarcodeInput();
   } else {
-    // Try matching by name, color, size, or design code
-    const nameMatch = itemsList.value.find((it) => {
-      const n = (it.name || "").toLowerCase();
-      const color = (it.color?.name || "").toLowerCase();
-      const size = (it.size?.name || "").toLowerCase();
-      const dgn = (it.designCode || "").toLowerCase();
-      return n.includes(q) || color.includes(q) || dgn.includes(q);
-    });
-    if (nameMatch) {
-      if (Number(nameMatch.stockQuantity || 0) <= 0) {
-      showToast(`"${cleanItemName(nameMatch.name)}" পণ্যটির পর্যাপ্ত স্টক নেই (স্টক: ০)`, "warning");
-      scannerQuery.value = "";
-      return;
-    }
-    if (!Number(nameMatch.sellingPrice) || Number(nameMatch.sellingPrice) <= 0) {
-      showToast(`"${cleanItemName(nameMatch.name)}" পণ্যটির বিক্রয় মূল্য নির্ধারণ বাকি থাকায় বিক্রয়ে যুক্ত করা যাবে না`, "warning");
-      scannerQuery.value = "";
-      return;
-    }
-    addItemToCart(nameMatch);
-      scannerQuery.value = "";
-      focusBarcodeInput();
-    } else {
-      showToast(`"${query}" বারকোড বা নামের কোনো পণ্য পাওয়া যায়নি`, "warning");
-    }
+    showToast(`No exact barcode match found for "${query}". Please select the exact variant from dropdown.`, "warning");
   }
 }
 

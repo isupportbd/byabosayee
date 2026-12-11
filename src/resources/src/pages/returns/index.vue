@@ -617,6 +617,7 @@ import { useRoute } from "vue-router";
 import axios from "axios";
 import Select from "@/components/Select.vue";
 import { matchProductSearch } from "@/helpers/product-search";
+import { onCatalogUpdated } from '@/helpers/catalog-sync';
 
 const route = useRoute();
 const activeTab = ref<"sales_return" | "new_sales_return" | "purchase_return" | "new_purchase_return" | "policy">("sales_return");
@@ -1080,6 +1081,7 @@ function refreshAll() {
 }
 
 onMounted(() => {
+  onCatalogUpdated(() => { refreshAll(); });
   refreshAll();
   if (route.query.action === "new") {
     openNewSalesReturnTab();

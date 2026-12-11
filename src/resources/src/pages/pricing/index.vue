@@ -389,6 +389,7 @@ import Pagination from "@/components/datatable/Pagination.vue";
 import Toast from "@/components/Toast.vue";
 import Select from "@/components/Select.vue";
 import { matchProductSearch, filterProductSelectOption } from "@/helpers/product-search";
+import { onCatalogUpdated } from '@/helpers/catalog-sync';
 
 useHead({ title: "পণ্যের মূল্য নির্ধারণ" });
 
@@ -773,6 +774,7 @@ async function loadAllData() {
 }
 
 onMounted(() => {
+  onCatalogUpdated(async () => { await loadAllData(); });
   loadAllData();
 });
 </script>

@@ -624,19 +624,19 @@ export const getStatementReport: Handler = async (c: any) => {
     // Build timeline of statement entries within date range
     const transactions: any[] = [];
 
-    // Sales Cash Received
+    // Sales Cash Received (exclude change/overpayment from cash inflow)
     allSales.forEach((s: any) => {
       const date = s.saleDate || (s.createdAt ? new Date(s.createdAt).toISOString().slice(0, 10) : "");
       if (date >= startDate && date <= endDate) {
-        const paid = Number(s.paidAmount) || 0;
         const total = Number(s.totalAmount) || 0;
-        const due = Number(s.dueAmount) || 0;
+        const paid = Math.min(Math.max(0, Number(s.paidAmount) || 0), total);
+        const due = Math.max(0, Number(s.dueAmount) || (total - paid));
         transactions.push({
           date,
           type: "sale",
-          typeLabel: "পণ্য বিক্রয় (নগদ আদায়)",
+          typeLabel: "Sale (Cash Received)",
           reference: s.invoiceNumber,
-          party: s.customerName || "খুচরা ক্রেতা",
+          party: s.customerName || "Walk-in Customer",
           inflow: paid,
           outflow: 0,
           due,
@@ -646,19 +646,19 @@ export const getStatementReport: Handler = async (c: any) => {
       }
     });
 
-    // Purchases Cash Paid
+    // Purchases Cash Paid (cap to total)
     allPurchases.forEach((p: any) => {
       const date = p.challanDate || (p.createdAt ? new Date(p.createdAt).toISOString().slice(0, 10) : "");
       if (date >= startDate && date <= endDate) {
-        const paid = Number(p.paidAmount) || 0;
         const total = Number(p.totalAmount) || 0;
-        const due = Number(p.dueAmount) || 0;
+        const paid = Math.min(Math.max(0, Number(p.paidAmount) || 0), total);
+        const due = Math.max(0, Number(p.dueAmount) || (total - paid));
         transactions.push({
           date,
           type: "purchase",
-          typeLabel: "মালামাল ক্রয় (পরিশোধ)",
-          reference: p.challanNumber || `CH-${p.id}`,
-          party: "সরবরাহকারী",
+          typeLabel: "Purchase (Cash Paid)",
+          reference: p.challanNumber || `PID-${p.id}`,
+          party: "Supplier/Vendor",
           inflow: 0,
           outflow: paid,
           due,
@@ -870,7 +870,8 @@ export const getProfitLossReport: Handler = async (c: any) => {
       const qty = Number(si.quantity) || 0;
       const price = Number(si.unitPrice) || 0;
       const cost = Number(si.unitCost) || 0;
-      const rev = qty * price;
+      const lineTotal = Number(si.totalPrice);
+      const rev = Number.isFinite(lineTotal) && lineTotal > 0 ? lineTotal : Math.max(0, qty * price - (Number(si.discountAmount) || 0));
       const cogs = qty * cost;
 
       totalRevenue += rev;

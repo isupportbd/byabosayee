@@ -513,6 +513,8 @@ onMounted(() => {
   fetchBrands();
   cleanupCatalogSync = onCatalogUpdated(() => {
     fetchItems();
+    fetchCategories();
+    fetchBrands();
   });
 });
 

@@ -417,11 +417,23 @@ export const createSalesReturn: Handler = async (c) => {
         }
       }
 
-      if (dueAdjustedAmount > 0) {
+      // Keep sale financials consistent after return/refund/credit.
+      const nextDue = Math.max(0, currentDue - dueAdjustedAmount + (returnType === "exchange" && netAmount > 0 ? (netAmount - paidAmount) : 0));
+      const nextPaid = Math.max(0, Number(sale.paidAmount || 0) - (returnType === "cash_refund" ? refundAmount : 0) + (returnType === "exchange" && netAmount > 0 ? paidAmount : 0));
+      // For due_adjustment/exchange-negative, due was reduced by dueAdjustedAmount only.
+      const adjustedDue = Math.max(0, currentDue - dueAdjustedAmount + (returnType === "exchange" && netAmount > 0 ? Math.max(0, netAmount - paidAmount) : 0));
+      const adjustedPaid = Math.max(0, Number(sale.paidAmount || 0) - (returnType === "cash_refund" ? refundAmount : 0) + (returnType === "exchange" && netAmount > 0 ? paidAmount : 0));
+      const saleTotal = Number(sale.totalAmount || 0);
+      const finalDue = Math.min(adjustedDue, saleTotal);
+      const finalPaid = Math.min(adjustedPaid, saleTotal);
+      const nextStatus = finalDue > 0 ? (finalPaid > 0 ? "partial" : "due") : "completed";
+      if (dueAdjustedAmount > 0 || refundAmount > 0 || (returnType === "exchange" && netAmount > 0)) {
         await tx
           .update(sales)
           .set({
-            dueAmount: Math.max(0, currentDue - dueAdjustedAmount).toFixed(2),
+            paidAmount: finalPaid.toFixed(2),
+            dueAmount: finalDue.toFixed(2),
+            status: nextStatus,
             updatedAt: new Date()
           })
           .where(eq(sales.id, sale.id));

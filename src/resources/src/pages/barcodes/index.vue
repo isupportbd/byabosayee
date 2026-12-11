@@ -490,6 +490,7 @@ import Pagination from "@/components/datatable/Pagination.vue";
 import { authUser } from "@/composables/useAuth";
 import { generateCode128Svg } from "@/utils/barcode128";
 import { matchProductSearch } from "@/helpers/product-search";
+import { onCatalogUpdated } from '@/helpers/catalog-sync';
 
 const route = useRoute();
 const setBreadcrumbs = inject<(crumbs: any[] | null) => void>("setBreadcrumbs");

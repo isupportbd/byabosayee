@@ -232,6 +232,8 @@ export const saleItems = pgTable("sale_items", {
   name: varchar("name", { length: 255 }).notNull(),
   categoryName: varchar("category_name", { length: 100 }),
   brandName: varchar("brand_name", { length: 100 }),
+  sizeId: integer("size_id").references(() => sizes.id, { onDelete: "set null" }),
+  colorId: integer("color_id").references(() => colors.id, { onDelete: "set null" }),
   sizeName: varchar("size_name", { length: 50 }),
   colorName: varchar("color_name", { length: 50 }),
   quantity: integer("quantity").default(1).notNull(),
