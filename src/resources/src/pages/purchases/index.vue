@@ -2341,7 +2341,7 @@ function addItemToList() {
   });
 
   if (duplicateIdx !== -1) {
-    showToast("এই পণ্য, সাইজ ও কালার ইতিমধ্যে তালিকায় আছে! অনুগ্রহ করে সেটি এডিট করুন।", "warning");
+    showToast(`এই পণ্য, সাইজ ও কালার ইতিমধ্যে #${duplicateIdx + 1} নং রো-তে আছে! অনুগ্রহ করে সেটি এডিট করুন।`, "warning");
     return;
   }
 
