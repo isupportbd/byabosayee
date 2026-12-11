@@ -1544,6 +1544,8 @@ const inventoryStats = reactive({
   returns: { count: 0, totalAmount: 0 },
   items: { count: 0, totalStock: 0, stockValue: 0 },
   brands: { count: 0 },
+  pricings: { count: 0 },
+  barcodes: { count: 0 },
   suppliers: { count: 0 },
   manufacturers: { count: 0 },
   customers: { count: 0 }
