@@ -538,8 +538,8 @@ export const getStats: Handler = async (c: any) => {
       db.execute(sql`SELECT count(*)::int as count, coalesce(sum(total_amount), 0)::numeric as total_amount FROM "sales" WHERE "user_id" = ${userId}`),
       db.execute(sql`SELECT count(*)::int as count, coalesce(sum(return_total), 0)::numeric as total_amount FROM "sales_returns" WHERE "user_id" = ${userId}`).catch(() => ({ rows: [{ count: 0, total_amount: 0 }] })),
       db.execute(sql`SELECT count(*)::int as count, coalesce(sum(return_total), 0)::numeric as total_amount FROM "purchase_returns" WHERE "user_id" = ${userId}`).catch(() => ({ rows: [{ count: 0, total_amount: 0 }] })),
-      db.execute(sql`SELECT count(DISTINCT "item_id")::int as count FROM "item_pricings" WHERE "user_id" = ${userId}`).catch(() => ({ rows: [{ count: 0 }] })),
-      db.execute(sql`SELECT count(DISTINCT (pi."item_id", COALESCE(pi."size_id", 0), COALESCE(pi."color_id", 0)))::int as count FROM "purchase_items" pi INNER JOIN "purchases" p ON p."id" = pi."purchase_id" WHERE p."user_id" = ${userId} AND pi."item_id" IS NOT NULL`).catch(() => ({ rows: [{ count: 0 }] }))
+      db.execute(sql`SELECT count(*)::int as count FROM (SELECT "id" FROM "items" WHERE "user_id" = ${userId} AND COALESCE("selling_price", 0) > 0 UNION SELECT "item_id" AS "id" FROM "item_pricings" WHERE "user_id" = ${userId}) p_items`).catch(() => ({ rows: [{ count: 0 }] })),
+      db.execute(sql`SELECT count(*)::int as count FROM (SELECT DISTINCT pi."item_id", COALESCE(pi."size_id", 0), COALESCE(pi."color_id", 0) FROM "purchase_items" pi INNER JOIN "purchases" p ON p."id" = pi."purchase_id" WHERE p."user_id" = ${userId} AND pi."item_id" IS NOT NULL) t`).catch(() => ({ rows: [{ count: 0 }] }))
     ]);
 
     const itemRow = (itemCountRes.rows || itemCountRes)[0] as any || {};
