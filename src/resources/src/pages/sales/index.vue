@@ -2730,7 +2730,7 @@ async function loadAllData() {
   loading.value = true;
   try {
     const [itemsRes, custRes, salesRes, compRes] = await Promise.all([
-      axios.get("/api/inventory/items"),
+      axios.get("/api/inventory/items?variants=true"),
       axios.get(`/api/inventory/customers?_t=${Date.now()}`).catch(() => ({ data: { data: [] } })),
       axios.get("/api/inventory/sales").catch(() => ({ data: { data: [] } })),
       axios.get("/api/company/profile").catch(() => ({ data: { data: {} } }))
