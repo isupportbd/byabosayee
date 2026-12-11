@@ -1867,6 +1867,8 @@ async function fetchInventoryStats() {
     inventoryStats.returns = data.returns || { count: 0, totalAmount: 0 };
     inventoryStats.items = data.items || { count: 0, totalStock: 0, stockValue: 0 };
     inventoryStats.brands = data.brands || { count: 0 };
+    inventoryStats.pricings = data.pricings || { count: 0 };
+    inventoryStats.barcodes = data.barcodes || { count: 0 };
     inventoryStats.suppliers = data.suppliers || { count: 0 };
     inventoryStats.manufacturers = data.manufacturers || { count: 0 };
     inventoryStats.customers = data.customers || { count: 0 };
