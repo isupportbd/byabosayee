@@ -622,22 +622,22 @@
                       <label class="form-label small fw-semibold mb-1 d-flex align-items-center justify-content-between">
                         <span>পরিশোধিত টাকা (৳) <span class="text-danger">*</span></span>
                       </label>
-                      <div class="input-group input-group-sm">
+                      <div class="d-flex align-items-center gap-1">
                         <input
                           v-model.number="form.paidAmount"
                           type="number"
                           min="0"
                           step="0.01"
-                          class="form-control fw-semibold text-success"
+                          class="form-control form-control-sm fw-semibold text-success"
                           placeholder="0.00"
                           required
                           @input="onPaidAmountInput" />
                         <button
                           type="button"
-                          class="btn btn-light border d-inline-flex align-items-center justify-content-center px-2 text-primary"
+                          class="btn btn-link btn-sm p-1 text-primary border-0 text-decoration-none flex-shrink-0"
                           title="পণ্যের মোট চালান মূল্য অটো বসান (সিংক)"
                           @click="syncFullPaidAmount">
-                          <i class="bi bi-arrow-repeat"></i>
+                          <i class="bi bi-arrow-repeat fs-6"></i>
                         </button>
                       </div>
                     </div>
