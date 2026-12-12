@@ -1537,7 +1537,7 @@ const filteredItems = computed(() => {
 });
 
 // Pagination State (স্ক্রলবার পরিহার করতে প্রতি পেজে নির্দিষ্ট সংখ্যক আইটেম)
-const perPage = ref(7);
+const perPage = ref(15);
 const currentPage = ref(1);
 
 // ফিল্টার বা সার্চ পরিবর্তন হলে প্রথম পেজে ফেরত যাওয়া

@@ -2640,7 +2640,7 @@ async function confirmDeleteSale(id: number) {
 // Sales List View: Filtering & Pagination
 const listSearchQuery = ref("");
 const currentPage = ref(1);
-const perPage = ref(10);
+const perPage = ref(15);
 
 const filteredSalesList = computed(() => {
   let list = completedSalesList.value;

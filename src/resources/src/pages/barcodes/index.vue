@@ -590,7 +590,7 @@ function setItemCopies(id: number, count: number) {
 
 // Pagination State (১০ টির পর পেজিনেশন)
 const currentPage = ref(1);
-const perPage = ref(10);
+const perPage = ref(15);
 
 watch(
   () => route.query.page,
