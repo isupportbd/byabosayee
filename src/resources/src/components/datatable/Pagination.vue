@@ -7,48 +7,45 @@
     </div>
     <div :class="(hideDetails || data.hide_details) ? 'col-12 d-flex justify-content-end' : 'col-12 col-md-6'">
       <nav :class="['datatable-pagination', `pagination-${variant}`]" aria-label="Page navigation">
-        <ul class="pagination justify-content-center justify-content-md-end mb-0">
-          <!-- First -->
-          <li :class="['page-item', { disabled: noPreviousPage }]">
-            <button type="button" class="page-link" :aria-disabled="noPreviousPage ? 'true' : 'false'"
-              :tabindex="noPreviousPage ? -1 : 0" @click.prevent="!noPreviousPage && loadPage(1)">
-              <i class="bi bi-chevron-double-left"></i>
-            </button>
-          </li>
-
+        <ul class="pagination modern-pagination justify-content-center justify-content-md-end mb-0">
           <!-- Prev -->
           <li :class="['page-item', { disabled: noPreviousPage }]">
-            <button type="button" class="page-link" :aria-disabled="noPreviousPage ? 'true' : 'false'"
+            <button
+              type="button"
+              class="page-link"
+              title="পূর্ববর্তী পৃষ্ঠা"
+              :aria-disabled="noPreviousPage ? 'true' : 'false'"
               :tabindex="noPreviousPage ? -1 : 0"
               @click.prevent="!noPreviousPage && loadPage(props.data.current_page - 1)">
               <i class="bi bi-chevron-left"></i>
             </button>
           </li>
 
-          <li class="page-item">
-            <div class="input-group input-group-sm">
-              <Input v-model="page.page" type="text" category="number" topclass="m-0" class="text-center"
-                style="width: 70px" @keyup.enter="loadPage(page.page)" />
-            </div>
-          </li>
-
-          <li class="page-item">
-            <span class="page-link text-nowrap"> of {{ nFormatter(props.data.last_page) }} </span>
+          <!-- Page Numbers -->
+          <li
+            v-for="(p, idx) in visiblePages"
+            :key="`${p}-${idx}`"
+            :class="['page-item', { active: p === props.data.current_page, disabled: p === '...' }]">
+            <span v-if="p === '...'" class="page-link page-ellipsis">...</span>
+            <button
+              v-else
+              type="button"
+              class="page-link"
+              @click.prevent="loadPage(Number(p))">
+              {{ p }}
+            </button>
           </li>
 
           <!-- Next -->
           <li :class="['page-item', { disabled: noNextPage }]">
-            <button type="button" class="page-link" :aria-disabled="noNextPage ? 'true' : 'false'"
-              :tabindex="noNextPage ? -1 : 0" @click.prevent="!noNextPage && loadPage(props.data.current_page + 1)">
+            <button
+              type="button"
+              class="page-link"
+              title="পরবর্তী পৃষ্ঠা"
+              :aria-disabled="noNextPage ? 'true' : 'false'"
+              :tabindex="noNextPage ? -1 : 0"
+              @click.prevent="!noNextPage && loadPage(props.data.current_page + 1)">
               <i class="bi bi-chevron-right"></i>
-            </button>
-          </li>
-
-          <!-- Last -->
-          <li :class="['page-item', { disabled: noNextPage }]">
-            <button type="button" class="page-link" :aria-disabled="noNextPage ? 'true' : 'false'"
-              :tabindex="noNextPage ? -1 : 0" @click.prevent="!noNextPage && loadPage(props.data.last_page)">
-              <i class="bi bi-chevron-double-right"></i>
             </button>
           </li>
         </ul>
@@ -99,6 +96,22 @@ const emit = defineEmits<{
   (e: "change", page: number): void;
   (e: "update:page", page: number): void;
 }>();
+
+const visiblePages = computed<(number | string)[]>(() => {
+  const total = Math.max(1, Number(props.data.last_page) || 1);
+  const current = Math.min(Math.max(1, Number(props.data.current_page) || 1), total);
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages: (number | string)[] = [1];
+  if (current > 3) pages.push("...");
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  for (let i = start; i <= end; i++) pages.push(i);
+  if (current < total - 2) pages.push("...");
+  pages.push(total);
+  return pages;
+});
 
 const gum = useGum();
 const route = useRoute();
@@ -174,11 +187,45 @@ ul.pagination {
   }
 
   .page-link {
-    border-radius: 5px !important;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px !important;
     margin-left: 0;
-    border-color: #cdcdcd !important;
-    color: inherit;
-    box-shadow: none;
+    border: 1px solid var(--bs-border-color, #dee2e6) !important;
+    background-color: var(--bs-body-bg, #fff) !important;
+    color: var(--bs-body-color, #495057) !important;
+    font-size: 0.85rem;
+    font-weight: 500;
+    box-shadow: none !important;
+    transition: all 0.15s ease-in-out;
+  }
+
+  .page-item:not(.active):not(.disabled) .page-link:hover {
+    background-color: var(--bs-tertiary-bg, #f1f3f5) !important;
+    border-color: var(--bs-primary, #696cff) !important;
+    color: var(--bs-primary, #696cff) !important;
+  }
+
+  .page-item.active .page-link {
+    background-color: var(--bs-primary, #696cff) !important;
+    border-color: var(--bs-primary, #696cff) !important;
+    color: #fff !important;
+    font-weight: 600;
+  }
+
+  .page-item.disabled .page-link {
+    opacity: 0.45;
+    background-color: transparent !important;
+  }
+
+  .page-ellipsis {
+    border-color: transparent !important;
+    background-color: transparent !important;
+    cursor: default;
   }
 }
 </style>
