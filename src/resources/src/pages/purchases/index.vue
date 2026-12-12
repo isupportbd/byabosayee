@@ -689,7 +689,6 @@
                         class="fw-bold"
                         :class="dueAmount > 0 ? 'text-danger' : 'text-muted'">
                         ৳ {{ toBengaliNumber(dueAmount.toFixed(2)) }}
-                        <span v-if="dueAmount <= 0 && finalTotalAmount > 0" class="badge bg-success-subtle text-success ms-1 py-0 px-1 small">পরিশোধিত</span>
                       </span>
                     </div>
 
