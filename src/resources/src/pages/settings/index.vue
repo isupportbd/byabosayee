@@ -165,7 +165,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(cat, idx) in categories" :key="cat.id">
+                <tr v-for="(cat, idx) in getPagedList('categories', categories)" :key="cat.id">
                   <td class="text-center text-muted small">{{ idx + 1 }}</td>
                   <td class="fw-semibold">{{ cat.name }}</td>
                   <td class="text-center">
@@ -193,6 +193,12 @@
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div v-if="categories.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('categories', categories)" />
+          </div>
+          <div v-if="categories.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('categories', categories)" />
           </div>
         </div>
 
@@ -239,7 +245,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(sub, idx) in subCategories" :key="sub.id">
+                <tr v-for="(sub, idx) in getPagedList('subCategories', subCategories)" :key="sub.id">
                   <td class="text-center text-muted small">{{ idx + 1 }}</td>
                   <td class="fw-semibold">{{ getCategoryName(sub.categoryId) }}</td>
                   <td class="fw-semibold">{{ sub.name }}</td>
@@ -268,6 +274,12 @@
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div v-if="subCategories.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('subCategories', subCategories)" />
+          </div>
+          <div v-if="categories.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('categories', categories)" />
           </div>
         </div>
 
@@ -314,7 +326,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(pt, idx) in productTypes" :key="pt.id">
+                <tr v-for="(pt, idx) in getPagedList('productTypes', productTypes)" :key="pt.id">
                   <td class="text-center text-muted small">{{ idx + 1 }}</td>
                   <td class="fw-semibold">{{ getCategoryName(pt.categoryId) }}</td>
                   <td class="fw-semibold">{{ getSubCategoryName(pt.subCategoryId) }}</td>
@@ -344,6 +356,12 @@
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div v-if="productTypes.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('productTypes', productTypes)" />
+          </div>
+          <div v-if="categories.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('categories', categories)" />
           </div>
         </div>
 
@@ -389,7 +407,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(s, idx) in sizes" :key="s.id">
+                <tr v-for="(s, idx) in getPagedList('sizes', sizes)" :key="s.id">
                   <td class="text-center text-muted small">{{ idx + 1 }}</td>
                   <td class="fw-semibold">{{ getCategoryName(s.categoryId) }}</td>
                   <td class="fw-semibold">{{ s.name }}</td>
@@ -418,6 +436,12 @@
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div v-if="sizes.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('sizes', sizes)" />
+          </div>
+          <div v-if="categories.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('categories', categories)" />
           </div>
         </div>
 
@@ -459,7 +483,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(clr, idx) in colors" :key="clr.id">
+                <tr v-for="(clr, idx) in getPagedList('colors', colors)" :key="clr.id">
                   <td class="text-center text-muted small">{{ idx + 1 }}</td>
                   <td class="text-center">
                     <span
@@ -497,6 +521,12 @@
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div v-if="colors.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('colors', colors)" />
+          </div>
+          <div v-if="categories.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('categories', categories)" />
           </div>
         </div>
 
@@ -541,7 +571,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(u, idx) in units" :key="u.id">
+                <tr v-for="(u, idx) in getPagedList('units', units)" :key="u.id">
                   <td class="text-center text-muted small">{{ idx + 1 }}</td>
                   <td>
                     <span class="small">{{ getCategoryName(u.categoryId) }}</span>
@@ -578,6 +608,12 @@
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div v-if="units.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('units', units)" />
+          </div>
+          <div v-if="categories.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('categories', categories)" />
           </div>
         </div>
 
@@ -625,7 +661,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(ct, idx) in challanTypes" :key="ct.id">
+                <tr v-for="(ct, idx) in getPagedList('challanTypes', challanTypes)" :key="ct.id">
                   <td class="text-center text-muted small">{{ idx + 1 }}</td>
                   <td class="fw-semibold">{{ ct.name }}</td>
                   <td>
@@ -658,6 +694,12 @@
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div v-if="challanTypes.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('challanTypes', challanTypes)" />
+          </div>
+          <div v-if="categories.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('categories', categories)" />
           </div>
         </div>
 
@@ -704,7 +746,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(vt, idx) in vendorTypes" :key="vt.id">
+                <tr v-for="(vt, idx) in getPagedList('vendorTypes', vendorTypes)" :key="vt.id">
                   <td class="text-center text-muted small">{{ idx + 1 }}</td>
                   <td class="fw-semibold">{{ vt.name }}</td>
                   <td>
@@ -736,6 +778,12 @@
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div v-if="vendorTypes.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('vendorTypes', vendorTypes)" />
+          </div>
+          <div v-if="categories.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('categories', categories)" />
           </div>
         </div>
 
@@ -783,7 +831,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(pm, idx) in paymentMethods" :key="pm.id">
+                <tr v-for="(pm, idx) in getPagedList('paymentMethods', paymentMethods)" :key="pm.id">
                   <td class="text-center text-muted small">{{ idx + 1 }}</td>
                   <td class="fw-semibold">{{ pm.name }}</td>
                   <td>
@@ -816,6 +864,12 @@
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div v-if="paymentMethods.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('paymentMethods', paymentMethods)" />
+          </div>
+          <div v-if="categories.length > perPage" class="card-footer py-2">
+            <Pagination :data="getPaginationData('categories', categories)" />
           </div>
         </div>
 
@@ -1528,11 +1582,48 @@ import { useHead } from "@vueuse/head";
 import axios from "axios";
 import { computed, inject, onMounted, reactive, ref } from "vue";
 import Toast from "@/components/Toast.vue";
+import Pagination from "@/components/datatable/Pagination.vue";
 import { useAdminUiStore } from "@/stores/admin-ui";
 import { hasRole } from "@/composables/useAuth";
 import { notifyCatalogUpdated } from "@/helpers/catalog-sync";
 
 useHead({ title: "গ্লোবাল সেটিংস - Fashion" });
+
+const perPage = 15;
+const tabPages = reactive<Record<string, number>>({
+  categories: 1,
+  subCategories: 1,
+  productTypes: 1,
+  sizes: 1,
+  colors: 1,
+  units: 1,
+  challanTypes: 1,
+  vendorTypes: 1,
+  paymentMethods: 1
+});
+
+function getPagedList(key: string, list: any[]) {
+  const total = list.length;
+  const lastPage = Math.max(1, Math.ceil(total / perPage));
+  const page = Math.min(Math.max(1, tabPages[key] || 1), lastPage);
+  const start = (page - 1) * perPage;
+  return list.slice(start, start + perPage);
+}
+
+function getPaginationData(key: string, list: any[]) {
+  const total = list.length;
+  const last_page = Math.max(1, Math.ceil(total / perPage));
+  const current_page = Math.min(Math.max(1, tabPages[key] || 1), last_page);
+  return {
+    current_page,
+    last_page,
+    per_page: perPage,
+    total,
+    onPageChange: (p: number) => {
+      tabPages[key] = p;
+    }
+  };
+}
 
 const setPageTitle = inject<((title: string) => void) | undefined>("setPageTitle");
 if (setPageTitle) {
