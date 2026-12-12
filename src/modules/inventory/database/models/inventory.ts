@@ -150,6 +150,7 @@ export const purchases = pgTable("purchases", {
   itemsAmount: numeric("items_amount", { precision: 12, scale: 2 }).default("0").notNull(),
   totalVatAmount: numeric("total_vat_amount", { precision: 12, scale: 2 }).default("0").notNull(),
   otherExpenses: numeric("other_expenses", { precision: 12, scale: 2 }).default("0").notNull(),
+  serviceCharge: numeric("service_charge", { precision: 12, scale: 2 }).default("0").notNull(),
   discountAmount: numeric("discount_amount", { precision: 12, scale: 2 }).default("0").notNull(),
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).default("0").notNull(),
   paidAmount: numeric("paid_amount", { precision: 12, scale: 2 }).default("0").notNull(),

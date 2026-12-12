@@ -567,6 +567,20 @@
                         placeholder="0.00" />
                     </div>
 
+                    <!-- সার্ভিস চার্জ (বিক্রেতা প্রাপ্য) -->
+                    <div class="mb-2">
+                      <label class="form-label small fw-semibold mb-1">
+                        সার্ভিস চার্জ (৳)
+                      </label>
+                      <input
+                        v-model.number="form.serviceCharge"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        class="form-control form-control-sm"
+                        placeholder="0.00" />
+                    </div>
+
                     <!-- চালান ডিসকাউন্ট -->
                     <div class="mb-2">
                       <label class="form-label small fw-semibold mb-1">
@@ -1940,6 +1954,7 @@ const form = reactive({
   manufacturerId: "" as number | "",
   paymentMethod: "cash",
   otherExpenses: 0,
+  serviceCharge: 0,
   discountAmount: 0,
   paidAmount: "" as number | "",
   notes: "",
@@ -2712,7 +2727,8 @@ const itemsSubtotal = computed(() => {
 const finalTotalAmount = computed(() => {
   const sub = itemsSubtotal.value;
   const disc = Number(form.discountAmount) || 0;
-  return Math.max(0, sub - disc);
+  const svc = Number(form.serviceCharge) || 0;
+  return Math.max(0, sub - disc + svc);
 });
 
 // মোট ইনভেন্টরি ব্যয় (ক্রেতার নিজস্ব বিবিধ খরচ সহ প্রকৃত ইনভেন্টরি সম্পদ মূল্য)
@@ -2753,7 +2769,7 @@ function getItemEffectiveCosts(it: PurchaseItemRow): { unit: string; total: stri
   const p = getItemPricing(it);
   const lineTotal = p.totalWithVat;
   const sub = itemsSubtotal.value;
-  const netExtra = (Number(form.otherExpenses) || 0) - (Number(form.discountAmount) || 0);
+  const netExtra = (Number(form.otherExpenses) || 0) + (Number(form.serviceCharge) || 0) - (Number(form.discountAmount) || 0);
   const itemExtra = sub > 0 ? (lineTotal / sub) * netExtra : 0;
   const finalLineCost = Math.max(0, lineTotal + itemExtra);
   const unitCost = finalLineCost / qty;
@@ -2763,9 +2779,9 @@ function getItemEffectiveCosts(it: PurchaseItemRow): { unit: string; total: stri
   };
 }
 
-// চালানের নিট অতিরিক্ত খরচ (বিবিধ খরচ - ডিসকাউন্ট)
+// চালানের নিট অতিরিক্ত খরচ (বিবিধ খরচ + সার্ভিস চার্জ - ডিসকাউন্ট)
 const netExtraExpenses = computed(() => {
-  return (Number(form.otherExpenses) || 0) - (Number(form.discountAmount) || 0);
+  return (Number(form.otherExpenses) || 0) + (Number(form.serviceCharge) || 0) - (Number(form.discountAmount) || 0);
 });
 
 function resetPurchaseFilters() {
@@ -2965,6 +2981,7 @@ function editPurchase(p: any) {
   vatMode.value = (p.vatMode || "excl") as "excl" | "incl";
   form.paymentMethod = p.paymentMethod || "cash";
   form.otherExpenses = Number(p.otherExpenses) || 0;
+  form.serviceCharge = Number(p.serviceCharge) || 0;
   form.discountAmount = Number(p.discountAmount) || 0;
   form.paidAmount = p.paidAmount !== undefined && p.paidAmount !== null ? Number(p.paidAmount) : "";
   form.notes = p.notes || "";
@@ -3049,6 +3066,7 @@ function resetForm() {
   form.manufacturerId = "";
   form.paymentMethod = "cash";
   form.otherExpenses = 0;
+  form.serviceCharge = 0;
   form.discountAmount = 0;
   form.paidAmount = "";
   form.notes = "";
@@ -3159,6 +3177,7 @@ async function submitPurchase() {
       manufacturerId: isManufacturerVendor.value ? form.manufacturerId : null,
       paymentMethod: form.paymentMethod || (Number(form.paidAmount) > 0 ? "cash" : "due"),
       otherExpenses: form.otherExpenses,
+      serviceCharge: form.serviceCharge,
       discountAmount: form.discountAmount,
       paidAmount: form.paidAmount,
       notes: form.notes,

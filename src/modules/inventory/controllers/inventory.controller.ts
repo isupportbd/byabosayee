@@ -239,6 +239,7 @@ export async function ensureInventoryTables() {
       ALTER TABLE "purchases" ADD COLUMN IF NOT EXISTS "items_amount" numeric(12, 2) DEFAULT '0' NOT NULL;
       ALTER TABLE "purchases" ADD COLUMN IF NOT EXISTS "total_vat_amount" numeric(12, 2) DEFAULT '0' NOT NULL;
       ALTER TABLE "purchases" ADD COLUMN IF NOT EXISTS "other_expenses" numeric(12, 2) DEFAULT '0' NOT NULL;
+      ALTER TABLE "purchases" ADD COLUMN IF NOT EXISTS "service_charge" numeric(12, 2) DEFAULT '0' NOT NULL;
       ALTER TABLE "purchases" ADD COLUMN IF NOT EXISTS "discount_amount" numeric(12, 2) DEFAULT '0' NOT NULL;
       ALTER TABLE "purchases" ADD COLUMN IF NOT EXISTS "payment_method" varchar(50) DEFAULT 'cash';
       ALTER TABLE "purchases" ALTER COLUMN "payment_method" DROP NOT NULL;
@@ -2034,6 +2035,7 @@ export const createPurchase: Handler = async (c: any) => {
     const challanNumber = (body.challanNumber || "").trim();
     const challanDate = (body.challanDate || new Date().toISOString().split("T")[0]).trim();
     const otherExpenses = Math.max(0, Number(body.otherExpenses) || 0);
+    const serviceCharge = Math.max(0, Number(body.serviceCharge) || 0);
     const discountAmount = Math.max(0, Number(body.discountAmount) || 0);
     const paidAmount = Math.max(0, Number(body.paidAmount) || 0);
 
@@ -2105,6 +2107,7 @@ export const createPurchase: Handler = async (c: any) => {
         itemsAmount: String(itemsAmount.toFixed(2)),
         totalVatAmount: String(totalVatAmount.toFixed(2)),
         otherExpenses: String(otherExpenses.toFixed(2)),
+        serviceCharge: String(serviceCharge.toFixed(2)),
         discountAmount: String(effectiveDiscountAmount.toFixed(2)),
         totalAmount: String(totalAmount.toFixed(2)),
         paidAmount: String(paidAmount.toFixed(2)),
@@ -2129,7 +2132,7 @@ export const createPurchase: Handler = async (c: any) => {
       const lineTotal = comp.totalWithVat || Math.max(0, Number(item.totalPrice) || 0);
 
       // Landed cost proportional distribution:
-      const netExtra = otherExpenses - effectiveDiscountAmount;
+      const netExtra = otherExpenses + serviceCharge - effectiveDiscountAmount;
       const itemExtra = itemsAmount > 0 ? (lineTotal / itemsAmount) * netExtra : 0;
       const finalLineCost = Math.max(0, lineTotal + itemExtra);
       const unitCost = Number((finalLineCost / qty).toFixed(2));
@@ -2304,6 +2307,7 @@ export const updatePurchase: Handler = async (c: any) => {
     const challanNumber = (body.challanNumber || "").trim();
     const challanDate = (body.challanDate || new Date().toISOString().split("T")[0]).trim();
     const otherExpenses = Math.max(0, Number(body.otherExpenses) || 0);
+    const serviceCharge = Math.max(0, Number(body.serviceCharge) || 0);
     const discountAmount = Math.max(0, Number(body.discountAmount) || 0);
     const paidAmount = Math.max(0, Number(body.paidAmount) || 0);
 
@@ -2394,6 +2398,7 @@ export const updatePurchase: Handler = async (c: any) => {
         itemsAmount: String(itemsAmount.toFixed(2)),
         totalVatAmount: String(totalVatAmount.toFixed(2)),
         otherExpenses: String(otherExpenses.toFixed(2)),
+        serviceCharge: String(serviceCharge.toFixed(2)),
         discountAmount: String(effectiveDiscountAmount.toFixed(2)),
         totalAmount: String(totalAmount.toFixed(2)),
         paidAmount: String(paidAmount.toFixed(2)),
@@ -2419,7 +2424,7 @@ export const updatePurchase: Handler = async (c: any) => {
       const comp = item._computed || {};
       const lineTotal = comp.totalWithVat || Math.max(0, Number(item.totalPrice) || 0);
 
-      const netExtra = otherExpenses - effectiveDiscountAmount;
+      const netExtra = otherExpenses + serviceCharge - effectiveDiscountAmount;
       const itemExtra = itemsAmount > 0 ? (lineTotal / itemsAmount) * netExtra : 0;
       const finalLineCost = Math.max(0, lineTotal + itemExtra);
       const unitCost = Number((finalLineCost / qty).toFixed(2));
