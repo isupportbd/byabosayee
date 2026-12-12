@@ -634,10 +634,10 @@
                           @input="onPaidAmountInput" />
                         <button
                           type="button"
-                          class="btn btn-outline-primary d-inline-flex align-items-center justify-content-center px-2.5 shadow-2xs"
+                          class="btn btn-light border d-inline-flex align-items-center justify-content-center px-2 text-primary"
                           title="পণ্যের মোট চালান মূল্য অটো বসান (সিংক)"
                           @click="syncFullPaidAmount">
-                          <i class="bi bi-arrow-repeat fs-6"></i>
+                          <i class="bi bi-arrow-repeat"></i>
                         </button>
                       </div>
                     </div>
