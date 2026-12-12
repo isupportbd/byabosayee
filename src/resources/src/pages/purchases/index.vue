@@ -553,20 +553,6 @@
                 </div>
                 <div class="card-body p-2 d-flex flex-column justify-content-between">
                   <div>
-                    <!-- বিবিধ খরচ -->
-                    <div class="mb-2">
-                      <label class="form-label small fw-semibold mb-1">
-                        বিবিধ খরচ (৳)
-                      </label>
-                      <input
-                        v-model.number="form.otherExpenses"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        class="form-control form-control-sm"
-                        placeholder="0.00" />
-                    </div>
-
                     <!-- সার্ভিস চার্জ (বিক্রেতা প্রাপ্য) -->
                     <div class="mb-2">
                       <label class="form-label small fw-semibold mb-1">
@@ -574,6 +560,20 @@
                       </label>
                       <input
                         v-model.number="form.serviceCharge"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        class="form-control form-control-sm"
+                        placeholder="0.00" />
+                    </div>
+
+                    <!-- বিবিধ খরচ -->
+                    <div class="mb-2">
+                      <label class="form-label small fw-semibold mb-1">
+                        বিবিধ খরচ (৳)
+                      </label>
+                      <input
+                        v-model.number="form.otherExpenses"
                         type="number"
                         min="0"
                         step="0.01"
