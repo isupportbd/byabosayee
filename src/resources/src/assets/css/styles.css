@@ -14911,3 +14911,8 @@ body,
 }
 
 /*# sourceMappingURL=styles.css.map */
+
+/* Light mode contrast fix for yellow/warning text */
+:root:not([data-bs-theme="dark"]) .text-warning {
+  color: #b45309 !important;
+}
