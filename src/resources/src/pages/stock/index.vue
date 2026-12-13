@@ -386,9 +386,11 @@ const lowStockCount = computed(() => {
   }).length;
 });
 
-// Filtered Items
+// Filtered Items (শুধু ক্রয়কৃত / মজুদ আছে এমন পণ্য)
 const filteredItems = computed(() => {
-  let list = itemsList.value;
+  let list = itemsList.value.filter(
+    (item) => Number(item.stockQuantity || 0) > 0 || Number(item.purchasePrice || 0) > 0
+  );
 
   if (categoryFilter.value !== "all") {
     list = list.filter(
