@@ -530,7 +530,22 @@ export const getStats: Handler = async (c: any) => {
       pricingsCountRes,
       barcodesCountRes
     ] = await Promise.all([
-      db.execute(sql`SELECT count(*)::int as count, coalesce(sum(stock_quantity), 0)::int as total_stock, coalesce(sum(stock_quantity * purchase_price), 0)::numeric as stock_value FROM "items" WHERE "user_id" = ${userId}`),
+      db.execute(sql`
+        WITH latest_pi AS (
+          SELECT DISTINCT ON (pi.item_id) pi.item_id, pi.unit_cost
+          FROM "purchase_items" pi
+          JOIN "purchases" p ON p.id = pi.purchase_id
+          WHERE p.user_id = ${userId} AND pi.item_id IS NOT NULL
+          ORDER BY pi.item_id, p.id DESC, pi.id DESC
+        )
+        SELECT
+          count(*)::int as count,
+          coalesce(sum(i.stock_quantity), 0)::int as total_stock,
+          coalesce(sum(i.stock_quantity * coalesce(lp.unit_cost, i.purchase_price)), 0)::numeric as stock_value
+        FROM "items" i
+        LEFT JOIN latest_pi lp ON lp.item_id = i.id
+        WHERE i."user_id" = ${userId}
+      `),
       db.execute(sql`SELECT count(*)::int as count FROM "brands" WHERE "user_id" = ${userId}`),
       db.execute(sql`SELECT count(*)::int as count FROM "suppliers" WHERE "user_id" = ${userId}`),
       db.execute(sql`SELECT count(*)::int as count FROM "manufacturers" WHERE "user_id" = ${userId}`),
@@ -1355,9 +1370,9 @@ export const listItems: Handler = async (c: any) => {
           const exchangedOut = exchMap.get(idKey) || 0;
           const purchaseReturned = pretMap.get(idKey) || 0;
           const vStock = Math.max(0, Number(v.purchased_qty || 0) - soldFallback + returned - exchangedOut - purchaseReturned);
-          const baseBarcode = it.barcode || `${Number(it.id).toString(16).toUpperCase().padStart(4, "0")}-6C1`;
-          const colorHex = cid > 0 ? `-C${cid.toString(16).toUpperCase().padStart(2, "0")}` : "";
-          const sizeHex = sid > 0 ? `-S${sid.toString(16).toUpperCase().padStart(2, "0")}` : "";
+          const baseBarcode = `${Number(it.id).toString(16).toUpperCase().padStart(4, "0")}-6C1`;
+          const colorHex = `-C${(cid > 0 ? cid : 0).toString(16).toUpperCase().padStart(2, "0")}`;
+          const sizeHex = `-S${(sid > 0 ? sid : 0).toString(16).toUpperCase().padStart(2, "0")}`;
           const variantBarcode = `${baseBarcode}${sizeHex}${colorHex}`;
           expanded.push({
             ...it,
@@ -1409,26 +1424,8 @@ export const createItem: Handler = async (c: any) => {
     } catch {}
   }
 
-  // Generate code: Category + Subcategory + Type + Brand = Unique product code!
-  // If this product family already exists, inherit its existing code so all designs/sizes share it.
+  // Generate unique sequential product code (prefix + max + 1) for each unique item
   let code = body.code?.trim();
-  if (!code && subCatId) {
-    const existingFamilyRes = await db.execute(sql`
-      SELECT "code"
-      FROM "items"
-      WHERE "user_id" = ${userId}
-        AND "sub_category_id" = ${subCatId}
-        AND (${brandId ? sql`"brand_id" = ${brandId}` : sql`"brand_id" IS NULL`})
-        AND (${productTypeId ? sql`"product_type_id" = ${productTypeId}` : sql`"product_type_id" IS NULL`})
-        AND "code" IS NOT NULL AND "code" != ''
-      ORDER BY "id" ASC
-      LIMIT 1
-    `);
-    const existingFamily = (existingFamilyRes.rows || existingFamilyRes)[0];
-    if (existingFamily && existingFamily.code) {
-      code = existingFamily.code;
-    }
-  }
 
   // If no existing product code for this family, generate next sequential code (prefix + max + 1)
   if (!code) {

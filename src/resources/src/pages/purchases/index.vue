@@ -536,9 +536,15 @@
                       মোট আইটেম: <strong>{{ toBengaliNumber(form.items.length) }}</strong> টি |
                       পরিমাণ: <strong>{{ toBengaliNumber(totalQuantity) }}</strong>
                     </span>
-                    <strong class="text-primary small">
-                      উপমোট: ৳ {{ toBengaliNumber(itemsSubtotal.toFixed(2)) }}
-                    </strong>
+                    <div class="d-flex align-items-center gap-3 small">
+                      <strong class="text-primary">
+                        মোট ক্রয় মূল্য: ৳ {{ toBengaliNumber(itemsSubtotal.toFixed(2)) }}
+                      </strong>
+                      <span class="text-muted">|</span>
+                      <strong class="text-success">
+                        প্রকৃত ক্রয়মূল্য: ৳ {{ toBengaliNumber(totalLandedCost.toFixed(2)) }}
+                      </strong>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -824,9 +830,9 @@
                 <th>ব্র্যান্ড</th>
                 <th class="text-center">পণ্যের সংখ্যা</th>
                 <th class="text-end">মোট ক্রয়মূল্য (৳)</th>
+                <th class="text-end">সার্ভিস চার্জ</th>
                 <th class="text-end">পরিশোধিত</th>
                 <th class="text-end">বকেয়া</th>
-                <th class="text-center">পেমেন্ট মেথড</th>
                 <th class="text-center" style="width: 60px;">অ্যাকশন</th>
               </tr>
             </thead>
@@ -876,6 +882,9 @@
                 <td class="text-end fw-semibold text-dark">
                   ৳ {{ toBengaliNumber(Number(p.totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })) }}
                 </td>
+                <td class="text-end">
+                  ৳ {{ toBengaliNumber(Number(p.serviceCharge || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })) }}
+                </td>
                 <td class="text-end text-success fw-semibold">
                   ৳ {{ toBengaliNumber(Number(p.paidAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })) }}
                 </td>
@@ -885,12 +894,6 @@
                     :class="Number(p.dueAmount || 0) > 0 ? 'text-danger' : 'text-muted'">
                     ৳ {{ toBengaliNumber(Number(p.dueAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })) }}
                   </span>
-                </td>
-                <td class="text-center">
-                  <span v-if="Number(p.paidAmount || 0) > 0 && p.paymentMethod">
-                    {{ formatPaymentMethod(p.paymentMethod) }}
-                  </span>
-                  <span v-else class="text-muted">—</span>
                 </td>
                 <td class="text-center position-relative" @click.stop>
                   <div class="dropdown d-inline-block">

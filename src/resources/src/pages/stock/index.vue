@@ -28,7 +28,7 @@
         <div class="card border shadow-sm h-100 stock-kpi-card card-bar-primary">
           <div class="card-body p-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <span class="text-muted small fw-medium">ক্রয়মূল্য অনুযায়ী মোট মূল্য</span>
+              <span class="text-muted small fw-medium">মজুদ পণ্যের প্রকৃত মোট ক্রয় মূল্য</span>
               <div class="card-icon-box text-primary">
                 <i class="bi bi-cash-stack"></i>
               </div>
@@ -48,7 +48,7 @@
         <div class="card border shadow-sm h-100 stock-kpi-card card-bar-success">
           <div class="card-body p-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <span class="text-muted small fw-medium">সম্ভাব্য বিক্রয়মূল্য</span>
+              <span class="text-muted small fw-medium">মজুদ পণ্যের সম্ভাব্য বিক্রয়মূল্য</span>
               <div class="card-icon-box text-success">
                 <i class="bi bi-graph-up-arrow"></i>
               </div>
